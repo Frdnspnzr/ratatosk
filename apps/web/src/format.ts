@@ -34,3 +34,14 @@ export function formatMoney(minor: number, currency: string): string {
   const format = new Intl.NumberFormat(LOCALE, { style: "currency", currency });
   return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }
+
+const curveTimeFormats = {
+  day: new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" }),
+  week: new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric" }),
+  year: new Intl.DateTimeFormat(LOCALE, { month: "short" }),
+};
+/** A point in time on the axis of a curve over a day, a week or a year. */
+export const formatCurveTime = (value: number, range: keyof typeof curveTimeFormats) =>
+  curveTimeFormats[range].format(value);
+
+export const formatPercent = (value: number) => `${Math.round(value)} %`;

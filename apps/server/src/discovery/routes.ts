@@ -18,6 +18,7 @@ import { assertDeviceLinks, deviceName, deviceRoles } from "../devices/input.ts"
 import { changeWorkspace, conflict, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { leaseHostnames, loadObjects } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { expireScans, requestScans } from "./scans.ts";
 import { macVendor } from "./vendor.ts";
@@ -41,15 +42,22 @@ function knownDevice(host: HostRow, all: readonly InterfaceRow[]): string | null
   return byAddress?.deviceId ?? null;
 }
 
+/** A scan that found no name takes the one a lease knows. */
+const named = (host: HostRow, names: ReadonlyMap<string, string>): HostRow => ({
+  ...host,
+  hostname: host.hostname || (names.get(host.mac) ?? ""),
+});
+
 async function findHosts(tx: Tx, workspaceId: string, ids: readonly string[]): Promise<HostRow[]> {
-  const rows = await tx
+  const found = await tx
     .select()
     .from(discoveredHosts)
     .where(
       and(eq(discoveredHosts.workspaceId, workspaceId), inArray(discoveredHosts.id, [...ids])),
     );
-  if (rows.length !== new Set(ids).size) throw notFound("Found host");
-  return rows;
+  if (found.length !== new Set(ids).size) throw notFound("Found host");
+  const names = leaseHostnames(await loadObjects(tx, workspaceId));
+  return found.map((host) => named(host, names));
 }
 
 /** The interface a found host gets in each network that covers one of its addresses. */
@@ -141,6 +149,7 @@ export function discoveryRoutes({
         .from(discoveredHosts)
         .where(eq(discoveredHosts.workspaceId, workspaceId));
       const all = await db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId));
+      const names = leaseHostnames(await loadObjects(db as unknown as Tx, workspaceId));
       return c.json({
         probes: probeRows.map((probe) => ({
           id: probe.id,
@@ -160,6 +169,7 @@ export function discoveryRoutes({
         scanned: finished.size > 0,
         hosts: hostRows
           .filter((host) => host.scanId && finished.has(host.scanId))
+          .map((found) => named(found, names))
           .map((host) => ({
             id: host.id,
             mac: host.mac,

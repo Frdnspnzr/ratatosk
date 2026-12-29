@@ -1,0 +1,29 @@
+import { expect, it } from "vitest";
+import { readAdGuard } from "./index.ts";
+
+it("delivers one lease per machine, the static one first", async () => {
+  let authorization: string | null = null;
+  const { objects, warnings } = await readAdGuard({
+    url: "http://dns.example.com",
+    username: "admin",
+    secret: "pw",
+    fetch: async (input, init) => {
+      expect(String(input)).toBe("http://dns.example.com/control/dhcp/status");
+      authorization = new Headers(init?.headers).get("authorization");
+      return Response.json({
+        enabled: true,
+        leases: [
+          { mac: "00:00:5E:00:53:01", ip: "192.0.2.90", hostname: "tv", expires: "x" },
+          { mac: "00:00:5e:00:53:02", ip: "192.0.2.91", hostname: "" },
+        ],
+        static_leases: [{ mac: "00:00:5e:00:53:01", ip: "192.0.2.20", hostname: "tv\u0007" }],
+      });
+    },
+  });
+  expect(authorization).toBe(`Basic ${Buffer.from("admin:pw").toString("base64")}`);
+  expect(warnings).toEqual([]);
+  expect(objects.map((o) => [o.name, o.data.lease?.address, o.data.lease?.static])).toEqual([
+    ["tv", "192.0.2.20", true],
+    ["00:00:5e:00:53:02", "192.0.2.91", false],
+  ]);
+});

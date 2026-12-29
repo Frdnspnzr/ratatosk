@@ -19,6 +19,7 @@ import {
   Table,
   Text,
   TextInput,
+  Title,
 } from "@mantine/core";
 import { inRanges, scanRanges } from "@ratatosk/core";
 import { IconRadar2 } from "@tabler/icons-react";
@@ -28,6 +29,7 @@ import type { InferResponseType } from "hono/client";
 import { useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { NetworkModal } from "../components/network-form.tsx";
+import { SourceObjects, useSourceObjects } from "../components/source-objects.tsx";
 import { Empty, ErrorAlert, FormModal, PageHeader, WithInventory } from "../components/ui.tsx";
 import { formatRelative } from "../format.ts";
 import {
@@ -123,6 +125,27 @@ function Content({ inventory }: { inventory: Inventory }) {
         </Empty>
       )}
       {data?.scanned && <Results inventory={inventory} hosts={data.hosts} />}
+      {data && <Unassigned inventory={inventory} hosts={data.hosts} />}
+    </Stack>
+  );
+}
+
+/** Objects of sources that nobody has assigned; a lease a scan found is in its list already. */
+function Unassigned({ inventory, hosts }: { inventory: Inventory; hosts: Host[] }) {
+  const objects = useSourceObjects();
+  const scanned = new Set(hosts.map((host) => host.mac));
+  const open = (objects.data?.objects ?? []).filter(
+    (o) =>
+      !o.deviceId &&
+      !o.clusterId &&
+      !o.gone &&
+      !(o.kind === "lease" && o.macs.some((mac) => scanned.has(mac))),
+  );
+  if (open.length === 0) return null;
+  return (
+    <Stack gap="sm">
+      <Title order={3}>From integrations</Title>
+      <SourceObjects inventory={inventory} objects={open} />
     </Stack>
   );
 }

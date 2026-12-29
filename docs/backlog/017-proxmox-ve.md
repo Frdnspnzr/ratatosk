@@ -3,7 +3,7 @@
 id: RTK-17
 title: Proxmox VE
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Integrations]
 milestone: "0.4"

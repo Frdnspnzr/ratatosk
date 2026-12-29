@@ -3,7 +3,7 @@
 id: RTK-16
 title: Sources and assignment
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Integrations]
 milestone: "0.4"

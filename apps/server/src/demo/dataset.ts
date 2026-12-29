@@ -18,6 +18,7 @@ import type {
   NetworkKind,
   ProbeReport,
 } from "@ratatosk/core";
+import type { FakeInfrastructure } from "../sources/fake.ts";
 
 export interface DemoWorkspace {
   name: string;
@@ -104,6 +105,14 @@ export interface DemoPerson {
   password: string;
 }
 
+export interface DemoSource {
+  kind: "proxmox" | "adguard";
+  name: string;
+  url: string;
+  username: string;
+  secret: string;
+}
+
 export interface DemoDataset {
   /** Owner of the instance and of both workspaces. */
   owner: DemoPerson;
@@ -117,6 +126,9 @@ export interface DemoDataset {
   probe: Omit<ProbeReport, "version" | "canScan">;
   /** What a scan finds in the demo, and which of them the owner has ignored. */
   scan: { hosts: FoundHost[]; ignored: string[] };
+  /** What the demo's Proxmox VE and AdGuard Home say, and how they are set up. */
+  infrastructure: FakeInfrastructure;
+  sources: DemoSource[];
   /** Not in single-person mode. */
   second: DemoWorkspace;
 }
@@ -411,6 +423,82 @@ const found = (ip: string, mac: string, hostname: string | null = null): FoundHo
   hostname,
 });
 
+const SOURCES: DemoSource[] = [
+  {
+    kind: "proxmox",
+    name: "Lab",
+    url: "https://pve.example.com:8006",
+    username: "ratatosk@pve!read",
+    secret: "demo-token",
+  },
+  {
+    kind: "adguard",
+    name: "AdGuard",
+    url: "http://adguard.example.com",
+    username: "admin",
+    secret: "demo-password",
+  },
+];
+
+const guest = (
+  vmid: number,
+  name: string,
+  type: "qemu" | "lxc",
+  node: string,
+  last: string,
+  host: number,
+  usage: { cpu: number; memory: number; disk: number },
+  status: "running" | "stopped" = "running",
+) => ({
+  vmid,
+  name,
+  type,
+  node,
+  status,
+  mac: mac(last),
+  address: `192.0.2.${host}`,
+  ...usage,
+});
+
+const lease = (last: string, host: number, hostname: string, fixed = false) => ({
+  mac: mac(last),
+  ip: `192.0.2.${host}`,
+  hostname,
+  static: fixed,
+});
+
+function infrastructure(): FakeInfrastructure {
+  return {
+    permissions: ["Sys.Audit", "VM.Audit", "VM.GuestAgent.Audit", "Datastore.Audit"],
+    cluster: "lab",
+    nodes: [
+      { name: "pve1", ip: "192.0.2.8", online: true },
+      { name: "pve2", ip: "192.0.2.9", online: true },
+    ],
+    guests: [
+      guest(101, "apphost", "qemu", "pve1", "10", 10, { cpu: 23, memory: 71, disk: 62 }),
+      guest(102, "media", "qemu", "pve2", "11", 11, { cpu: 4, memory: 38, disk: 86 }),
+      guest(103, "dns", "lxc", "pve1", "12", 12, { cpu: 1, memory: 22, disk: 18 }),
+      guest(
+        104,
+        "windows-test",
+        "qemu",
+        "pve2",
+        "13",
+        13,
+        { cpu: 0, memory: 0, disk: 0 },
+        "stopped",
+      ),
+    ],
+    leases: [
+      lease("05", 5, "nas", true),
+      lease("21", 21, "laptop"),
+      { ...lease("21", 50, "phone"), mac: PHONE_MAC },
+      lease("61", 61, "doorbell"),
+    ],
+  };
+}
+
 /** The whole data set for `today`. */
 export function demoDataset({ today }: { today: string }): DemoDataset {
   return {
@@ -418,6 +506,8 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     partner: { name: "Sam", email: "sam@example.com", password: DEMO_LOGIN.password },
     invitation: { email: "robin@example.com", role: "viewer" },
     main: home(today),
+    infrastructure: infrastructure(),
+    sources: SOURCES,
     second: {
       name: "Club",
       locations: [],

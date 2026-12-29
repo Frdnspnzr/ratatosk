@@ -19,6 +19,7 @@ import {
   workspaces,
 } from "../db/schema.ts";
 import { changeWorkspace } from "../lib/domain.ts";
+import { findings, loadObjects, loadSettings } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
@@ -32,6 +33,14 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
     const target = (check.deviceId ?? check.serviceId) as string;
     const state = currentState({ ...check, state: check.state as CheckState | null }, now);
     states.set(target, [...(states.get(target) ?? []), state]);
+  }
+  const objects = await loadObjects(tx, workspaceId);
+  const settings = await loadSettings(tx, workspaceId);
+  for (const device of deviceRows) {
+    // A device that is only a client is not monitored.
+    if (device.roles.length === 1 && device.roles[0] === "client") continue;
+    const found = findings(device.id, objects, settings, now).map((finding) => finding.state);
+    if (found.length > 0) states.set(device.id, [...(states.get(device.id) ?? []), ...found]);
   }
   const own = (id: string) => worstState(states.get(id) ?? []);
   const present = (...ids: (string | null)[]) => ids.filter((id): id is string => id !== null);

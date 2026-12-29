@@ -13,6 +13,8 @@ import { trustedProxies } from "./lib/client-ip.ts";
 import { appOrigin } from "./lib/csrf.ts";
 import { SecretBox } from "./lib/secret-box.ts";
 import { registerStatusJob } from "./monitoring/job.ts";
+import { sourceConnector } from "./sources/connect.ts";
+import { registerSourceJob } from "./sources/job.ts";
 import { UpdaterClient } from "./system/updater-client.ts";
 
 const config = loadConfig();
@@ -49,6 +51,8 @@ const auth = createAuth({
 const secrets = new SecretBox(config.APP_SECRET);
 const jobs = createBackgroundJobs(config, log);
 await registerStatusJob(jobs, db, log);
+const connector = sourceConnector(globalThis.fetch);
+await registerSourceJob(jobs, { db, secrets, connector, now: () => new Date() }, log);
 const app = createApp({
   db,
   auth,
@@ -59,6 +63,7 @@ const app = createApp({
   probeToken: config.PROBE_TOKEN,
   secrets,
   fetch: globalThis.fetch,
+  connector,
   proxies: trustedProxies(config.TRUSTED_PROXIES),
   log,
 });

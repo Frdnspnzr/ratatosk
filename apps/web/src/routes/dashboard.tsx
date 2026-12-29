@@ -129,8 +129,8 @@ function Overview({ inventory, report }: { inventory: Inventory; report: StatusR
   if (monitored.length === 0) {
     return (
       <Empty>
-        Nothing is monitored yet. Add a check on the page of a device or a service, and it shows up
-        here.
+        Nothing is monitored yet. Add a check on the page of a device or a service, or a source
+        under Integrations, and it shows up here.
       </Empty>
     );
   }
@@ -214,10 +214,12 @@ function Attention({
   const warnings = entries.filter(([, s]) => s.status === "warning");
   const unknown = entries.filter(([, s]) => s.status === "unknown").length;
   const why = (id: string) =>
-    inventory.checks
-      .filter((c) => (c.deviceId ?? c.serviceId) === id && c.state !== "ok" && c.message)
-      .map((c) => c.message)
-      .join(" ");
+    [
+      ...inventory.checks
+        .filter((c) => (c.deviceId ?? c.serviceId) === id && c.state !== "ok" && c.message)
+        .map((c) => c.message),
+      ...(inventory.devices.find((d) => d.id === id)?.problems ?? []),
+    ].join(" · ");
 
   return (
     <Card withBorder padding="lg">

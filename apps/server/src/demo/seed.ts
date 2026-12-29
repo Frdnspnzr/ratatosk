@@ -3,11 +3,16 @@
  * so the data obeys the same rules as data a person enters. Only what the API cannot do (e.g.
  * state an import or a background job would leave) is written directly through `db`.
  */
-import { FAILURES_UNTIL_DOWN, INTERNET_NETWORK_NAME, SINGLE_PERSON_MODE } from "@ratatosk/core";
+import {
+  FAILURES_UNTIL_DOWN,
+  INTERNET_NETWORK_NAME,
+  METRICS,
+  SINGLE_PERSON_MODE,
+} from "@ratatosk/core";
 import { eq } from "drizzle-orm";
 import { recordResults } from "../checks/probe.ts";
 import type { Database } from "../db/client.ts";
-import { checks, probes, scans } from "../db/schema.ts";
+import { checks, metricHours, metricSamples, probes, scans, sourceObjects } from "../db/schema.ts";
 import { recordScan } from "../discovery/scans.ts";
 import { refreshStatuses } from "../monitoring/status.ts";
 import { type DemoDataset, type DemoWorkspace, demoAnswer } from "./dataset.ts";
@@ -107,6 +112,7 @@ export async function seedDemo({
     await seedWorkspace({ client: owner, id: own.id, workspace: dataset.main, log });
     await seedScan({ db, client: owner, id: own.id, dataset });
     await seedResults({ db, id: own.id, dataset });
+    await seedSources({ db, client: owner, id: own.id, dataset });
     return { workspaces: 1 };
   }
 
@@ -114,6 +120,7 @@ export async function seedDemo({
   await seedWorkspace({ client: owner, id: main.id, workspace: dataset.main, log });
   await seedScan({ db, client: owner, id: main.id, dataset });
   await seedResults({ db, id: main.id, dataset });
+  await seedSources({ db, client: owner, id: main.id, dataset });
   const second = await createWorkspace(owner, dataset.second);
   await seedWorkspace({ client: owner, id: second.id, workspace: dataset.second, log });
 
@@ -217,6 +224,85 @@ async function seedWorkspace({
       serviceId: service ? services.get(service) : null,
       config,
     });
+  }
+}
+
+/**
+ * The sources, set up through the API (their answers come from the app's connector), what is
+ * obvious assigned, and the history a week and a year of reading would have left.
+ */
+async function seedSources({
+  db,
+  client,
+  id,
+  dataset,
+}: {
+  db: Database;
+  client: ApiClient;
+  id: string;
+  dataset: DemoDataset;
+}) {
+  const base = `/workspaces/${id}`;
+  for (const source of dataset.sources) await call(client, "POST", `${base}/sources`, source);
+  const { objects } = await call<{ objects: { id: string; suggestion: string | null }[] }>(
+    client,
+    "GET",
+    `${base}/source-objects`,
+  );
+  const assignments = objects.flatMap((o) =>
+    o.suggestion ? { id: o.id, targetId: o.suggestion } : [],
+  );
+  const res = await client.request("POST", `${base}/source-objects/assign`, { assignments });
+  if (!res.ok) throw new Error(`demo seed: assigning → ${res.status} ${await res.text()}`);
+
+  const assigned = (await db.select().from(sourceObjects).where(eq(sourceObjects.workspaceId, id)))
+    .flatMap((object) => (object.deviceId ? { ...object, deviceId: object.deviceId } : []))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const now = Date.now();
+  const hour = 3_600_000;
+  for (const [n, object] of assigned.entries()) {
+    for (const [m, metric] of METRICS.entries()) {
+      const value = object.data.metrics?.[metric];
+      if (value === undefined) continue;
+      // A daily rhythm around today's value, the same on every run.
+      const at = (time: number) => {
+        const swing = metric === "disk" ? 1 : metric === "cpu" ? 12 : 6;
+        const growth = metric === "disk" ? ((time - now) / (365 * 24 * hour)) * 25 : 0;
+        const wave = Math.sin((time / (24 * hour)) * 2 * Math.PI + n) + Math.sin(time / hour + m);
+        return Math.min(100, Math.max(0, value + growth + (swing / 2) * wave));
+      };
+      const key = { workspaceId: id, deviceId: object.deviceId, metric };
+      const raw = Array.from({ length: 144 }, (_, i) => {
+        const time = now - (i + 1) * 600_000;
+        return { ...key, at: new Date(time), value: at(time) };
+      });
+      // Every hour for eight days, then four a day: enough for the curve over a year.
+      const thisHour = Math.floor(now / hour) * hour;
+      const ages = [
+        ...Array.from({ length: 8 * 24 }, (_, i) => i + 1),
+        ...Array.from({ length: 357 * 4 }, (_, i) => 8 * 24 + (i + 1) * 6),
+      ];
+      const hours = ages.map((age) => {
+        const time = thisHour - age * hour;
+        const avg = at(time);
+        const spread = metric === "disk" ? 0 : 5;
+        return {
+          ...key,
+          at: new Date(time),
+          min: Math.max(0, avg - spread),
+          avg,
+          max: Math.min(100, avg + spread),
+          samples: 60,
+        };
+      });
+      await db.insert(metricSamples).values(raw).onConflictDoNothing();
+      for (let i = 0; i < hours.length; i += 500) {
+        await db
+          .insert(metricHours)
+          .values(hours.slice(i, i + 500))
+          .onConflictDoNothing();
+      }
+    }
   }
 }
 

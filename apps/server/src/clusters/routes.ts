@@ -9,6 +9,7 @@ import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { deliveredNodeOf, loadObjects } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 const clusterInput = z.object({
@@ -25,6 +26,14 @@ async function setNodes(tx: Tx, workspaceId: string, clusterId: string, nodeIds:
     }
     if (node.nodeOfId && node.nodeOfId !== clusterId) {
       throw conflict("node_taken", `${node.name} is a node of another cluster already.`);
+    }
+  }
+  const objects = await loadObjects(tx, workspaceId);
+  const members = await tx.select().from(devices).where(eq(devices.nodeOfId, clusterId));
+  for (const member of members) {
+    const delivered = deliveredNodeOf(member.id, objects);
+    if (delivered?.clusterId === clusterId && !nodeIds.includes(member.id)) {
+      throw conflict("from_source", `${member.name} is a node according to ${delivered.source}.`);
     }
   }
   const stays = nodeIds.length > 0 ? notInArray(devices.id, nodeIds) : undefined;

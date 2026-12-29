@@ -10,6 +10,7 @@ import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { deliveredPlacement, loadObjects } from "../sources/objects.ts";
 import {
   assertDeviceLinks,
   assertInterface,
@@ -85,6 +86,21 @@ export function deviceRoutes({
             }
           }
           const placement = await placementOf(tx, workspaceId, input);
+          const delivered =
+            current.form === "virtual"
+              ? deliveredPlacement(id, await loadObjects(tx, workspaceId))
+              : null;
+          if (
+            delivered &&
+            (placement.runsOnDeviceId !== delivered.runsOnDeviceId ||
+              placement.runsOnClusterId !== delivered.runsOnClusterId ||
+              placement.currentNodeId !== delivered.currentNodeId)
+          ) {
+            throw conflict(
+              "from_source",
+              `Where it runs comes from ${delivered.source} and can't be changed here.`,
+            );
+          }
           await tx
             .update(devices)
             .set({ ...input, ...placement })

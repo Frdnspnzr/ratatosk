@@ -3,7 +3,7 @@
 id: RTK-15
 title: Metric history
 type: Feature
-status: Backlog
+status: Implemented
 priority: medium
 labels: [Monitoring]
 milestone: "0.4"

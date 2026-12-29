@@ -129,7 +129,9 @@ export const warningsOf = (inventory: Inventory, network: Network) =>
     addresses: inventory.devices.flatMap((device) =>
       device.interfaces
         .filter((entry) => entry.networkId === network.id)
-        .flatMap((entry) => entry.addresses.map((a) => ({ ...a, deviceId: device.id }))),
+        .flatMap((entry) =>
+          entry.addresses.filter((a) => !a.gone).map((a) => ({ ...a, deviceId: device.id })),
+        ),
     ),
   });
 

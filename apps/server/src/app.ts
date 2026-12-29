@@ -20,6 +20,7 @@ import { type CsrfLog, csrfMiddleware } from "./lib/csrf.ts";
 import type { SecretBox } from "./lib/secret-box.ts";
 import { jsonBody } from "./lib/validate.ts";
 import { probeReportRoutes, probeRoutes } from "./probes/routes.ts";
+import { type SourceConnector, sourceConnector } from "./sources/connect.ts";
 import { type UpdaterClient, UpdaterError } from "./system/updater-client.ts";
 import { ensureOwnWorkspace } from "./workspaces/create.ts";
 import { workspaceRoutes } from "./workspaces/routes.ts";
@@ -38,6 +39,8 @@ export interface AppDeps {
   secrets: SecretBox;
   /** For outgoing calls to external services; tests inject a fake. */
   fetch: typeof fetch;
+  /** How integrations reach their sources; tests replace it. */
+  connector?: SourceConnector | undefined;
   /** Today's date in the container's time zone; tests pin it. */
   today?: Today | undefined;
   /** The current time; tests pin it. */
@@ -67,6 +70,9 @@ export function createApi({
   log,
   updater,
   probeToken,
+  secrets,
+  fetch,
+  connector = sourceConnector(fetch),
   now = () => new Date(),
   proxies = trustedProxies([]),
   singlePerson = SINGLE_PERSON_MODE,
@@ -218,7 +224,7 @@ export function createApi({
       .route("/workspaces", workspaceRoutes({ db, appUrl, singlePerson, mw }))
       .route("/workspaces", probeRoutes({ db, configured: !!probeToken, version, now, mw }))
       // The domain (devices, networks, hardware, discovery): inventory/routes.ts.
-      .route("/workspaces", inventoryRoutes({ db, now, mw }))
+      .route("/workspaces", inventoryRoutes({ db, now, mw, secrets, connector }))
   );
 }
 
