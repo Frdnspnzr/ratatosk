@@ -8,8 +8,9 @@ devices in your networks, the services running on them, and whether any of it is
 In Norse mythology, Ratatosk is the squirrel that runs up and down the world tree Yggdrasil and
 carries messages between its ends.
 
-**Status:** early development. The foundation (accounts, deployment, updates) works; the features
-are being built. What comes next is in [docs/backlog](docs/backlog/README.md), the goal in
+**Status:** early development. Accounts, deployment and updates work, and so does the inventory:
+devices, networks, hardware, locations and a scan of your own network. Services and monitoring are
+next. What comes after is in [docs/backlog](docs/backlog/README.md), the goal in
 [docs/vision.md](docs/vision.md).
 
 ## Quick start (Docker)

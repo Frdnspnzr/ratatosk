@@ -3,7 +3,7 @@
 id: RTK-5
 title: Devices with forms and roles
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Devices]
 milestone: "0.2"

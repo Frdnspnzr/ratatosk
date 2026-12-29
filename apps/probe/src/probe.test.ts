@@ -64,9 +64,34 @@ describe("Probe", () => {
       method: "POST",
       redirect: "error",
       headers: { authorization: "Bearer secret" },
-      body: JSON.stringify(report),
+      body: JSON.stringify({ ...report, canScan: false }),
     });
     expect(log).toEqual(["Connected to https://ratatosk.example.com/"]);
+  });
+
+  it("scans when asked and sends what it found", async () => {
+    const requests: { url: string; body: unknown }[] = [];
+    const host = { ip: "192.0.2.20", mac: "00:00:5e:00:53:20", hostname: null };
+    const instance = new Probe({
+      appUrl: "https://ratatosk.example.com",
+      token: "secret",
+      report: () => report,
+      fetch: async (url, init = {}) => {
+        requests.push({ url: String(url), body: JSON.parse(String(init.body)) });
+        return Response.json({
+          nextReportSeconds: 5,
+          scan: { id: "s1", ranges: ["192.0.2.0/24"] },
+        });
+      },
+      log: () => {},
+      scan: async () => [host],
+    });
+    await instance.report();
+    await instance.idle();
+    expect(requests[1]).toEqual({
+      url: "https://ratatosk.example.com/api/probe/scans/s1",
+      body: { name: "apphost", hosts: [host] },
+    });
   });
 
   it("ignores an interval that makes no sense", async () => {

@@ -1,8 +1,8 @@
 /** What a probe (GLOSSARY.md) tells the app, and when it counts as connected (ADR 0105). */
 
 /** How often a probe reports. The app tells it, so it can change without updating the probes. */
-export const PROBE_REPORT_SECONDS = 30;
-/** Without a report for this long, a probe is not connected: two reports may get lost. */
+export const PROBE_REPORT_SECONDS = 5;
+/** Without a report for this long, a probe is not connected: many reports may get lost. */
 export const PROBE_TIMEOUT_SECONDS = 90;
 
 export interface ProbeInterface {
@@ -19,6 +19,8 @@ export interface ProbeReport {
   name: string;
   version: string;
   interfaces: ProbeInterface[];
+  /** Missing from probes of older versions, which can't scan. */
+  canScan?: boolean;
 }
 
 export function isProbeConnected(lastSeenAt: Date, now: Date): boolean {

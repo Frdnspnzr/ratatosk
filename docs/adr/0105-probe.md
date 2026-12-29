@@ -21,7 +21,7 @@ the same image with another command, like the updater ([ADR 0009](0009-updates-v
 and a service with `network_mode: host` in `compose.yaml`.
 
 - **The probe connects to the app, never the other way round** (`POST /api/probe/report`, every
-  30 seconds). It opens no port, works behind NAT, and the app needs no address for it. Work for the
+  5 seconds). It opens no port, works behind NAT, and the app needs no address for it. Work for the
   probe will travel in the answers.
 - **It authenticates with its own token**, `PROBE_TOKEN`, not with one derived from `APP_SECRET` as
   the updater does. The probe reads what strangers on the network send it, so it must not hold the key

@@ -6,3 +6,35 @@ export const ROLE_HINTS = {
   editor: "Edit content",
   viewer: "Read only",
 } as const;
+
+export const DEVICE_ROLE_LABELS = {
+  server: "Server",
+  client: "Client",
+  router: "Router",
+  internet_gateway: "Internet gateway",
+  switch: "Switch",
+  access_point: "Access point",
+  storage: "Storage",
+} as const;
+
+export const FORM_LABELS = { physical: "Physical", virtual: "Virtual", hosted: "Hosted" } as const;
+
+export const NETWORK_KIND_LABELS = {
+  lan: "LAN",
+  provider: "Provider network",
+  vpn: "VPN",
+  internet: "Internet",
+} as const;
+
+export const CONDITION_LABELS = {
+  in_use: "In use",
+  spare: "Spare",
+  broken: "Broken",
+  disposed: "Disposed",
+} as const;
+
+export const METHOD_LABELS = { static: "Static", dhcp: "DHCP" } as const;
+
+/** `LABELS` as the data of a Mantine select. */
+export const options = <T extends string>(labels: Record<T, string>) =>
+  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));

@@ -299,6 +299,9 @@ The `probe` service sits in the host's network, where it can see what the app ca
 whether it is connected and which networks it is in. If it isn't, `docker compose logs probe` says
 why.
 
+- **Scanning:** **Discovery → Scan now** lets it ask every address of the networks it is in (by ARP,
+  a /22 at most) who is there. Nothing is scanned on its own. It needs Linux and no privileges
+  ([ADR 0107](../adr/0107-scanning-by-arp-without-privileges.md)).
 - **Without it:** remove the `probe` service from `compose.yaml` and run
   `docker compose up -d --remove-orphans`. Everything but scanning and checks from inside your network
   works.

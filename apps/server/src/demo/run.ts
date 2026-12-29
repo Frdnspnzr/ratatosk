@@ -289,15 +289,24 @@ async function waitFor(url: string) {
 
 /** Reports like a probe would, with the data set's networks instead of this machine's. */
 function simulateProbe(serverUrl: string, token: string) {
-  const { probe } = demoDataset({ today: localToday() });
-  const report = () =>
-    fetch(`${serverUrl}/api/probe/report`, {
+  const { probe, scan } = demoDataset({ today: localToday() });
+  const post = (path: string, body: unknown) =>
+    fetch(`${serverUrl}/api/probe/${path}`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ ...probe, version: "demo" }),
-    }).catch(() => {
-      // The API restarts on changes; the next report gets through.
+      body: JSON.stringify(body),
     });
+  const report = async () => {
+    try {
+      const res = await post("report", { ...probe, version: "demo", canScan: true });
+      const answer = (await res.json()) as { scan?: { id: string } };
+      if (answer.scan) {
+        await post(`scans/${answer.scan.id}`, { name: probe.name, hosts: scan.hosts });
+      }
+    } catch {
+      // The API restarts on changes; the next report gets through.
+    }
+  };
   void report();
   setInterval(report, PROBE_REPORT_SECONDS * 1000);
 }

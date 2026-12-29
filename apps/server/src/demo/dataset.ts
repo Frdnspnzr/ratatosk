@@ -7,10 +7,63 @@
  * data together for screenshots or reviews.
  */
 
-import type { ProbeReport } from "@ratatosk/core";
+import type {
+  AddressMethod,
+  DeviceForm,
+  DeviceRole,
+  FoundHost,
+  HardwareCondition,
+  NetworkKind,
+  ProbeReport,
+} from "@ratatosk/core";
 
 export interface DemoWorkspace {
   name: string;
+  /** "Home" exists already; these come on top. */
+  locations: string[];
+  networks: DemoNetwork[];
+  hardware: DemoHardware[];
+  devices: DemoDevice[];
+}
+
+export interface DemoNetwork {
+  name: string;
+  kind: Exclude<NetworkKind, "internet">;
+  ranges: string[];
+}
+
+export interface DemoHardware {
+  /** How devices refer to it. */
+  key: string;
+  category: string;
+  manufacturer?: string;
+  model?: string;
+  serialNumber?: string;
+  purchaseDate?: string;
+  priceMinor?: number;
+  currency?: string;
+  seller?: string;
+  warrantyEnd?: string;
+  location: string;
+  condition?: HardwareCondition;
+  quantity?: number;
+}
+
+export interface DemoDevice {
+  name: string;
+  form: DeviceForm;
+  roles: DeviceRole[];
+  location: string;
+  hardware?: string;
+  notes?: string;
+  interfaces: {
+    network: string;
+    name?: string;
+    mac?: string;
+    hostname?: string;
+    gateway?: boolean;
+    addresses: [address: string, method: AddressMethod][];
+  }[];
 }
 
 export interface DemoPerson {
@@ -29,7 +82,9 @@ export interface DemoDataset {
   /** In single-person mode: the owner's only workspace. */
   main: DemoWorkspace;
   /** What the simulated probe reports: the demo must not show the machine it runs on. */
-  probe: Omit<ProbeReport, "version">;
+  probe: Omit<ProbeReport, "version" | "canScan">;
+  /** What a scan finds in the demo, and which of them the owner has ignored. */
+  scan: { hosts: FoundHost[]; ignored: string[] };
   /** Not in single-person mode. */
   second: DemoWorkspace;
 }
@@ -47,26 +102,236 @@ export function addDays(date: string, days: number): string {
   return format(d);
 }
 
+const HOME = "Home";
+const CLOUD = "Example Cloud";
+
+/** Documentation MAC addresses (RFC 7042); `02:…` ones count as randomized. */
+const mac = (last: string) => `00:00:5e:00:53:${last}`;
+const PHONE_MAC = "02:00:5e:00:53:50";
+
+function home(today: string): DemoWorkspace {
+  const ago = (days: number) => addDays(today, -days);
+  const lan = (address: string, method: AddressMethod = "static"): [string, AddressMethod] => [
+    address,
+    method,
+  ];
+  return {
+    name: HOME,
+    locations: [CLOUD],
+    networks: [
+      { name: "LAN", kind: "lan", ranges: ["192.0.2.0/24", "2001:db8:1::/64"] },
+      { name: "VPN", kind: "vpn", ranges: ["198.51.100.0/24"] },
+      { name: "Cloud network", kind: "provider", ranges: ["203.0.113.0/24"] },
+    ],
+    hardware: [
+      {
+        key: "router",
+        category: "Router",
+        manufacturer: "Example Networks",
+        model: "Box 7",
+        serialNumber: "EX7-004211",
+        purchaseDate: ago(400),
+        priceMinor: 23900,
+        currency: "EUR",
+        seller: "shop.example.com",
+        warrantyEnd: addDays(today, 330),
+        location: HOME,
+      },
+      {
+        key: "switch",
+        category: "Switch",
+        manufacturer: "Example Networks",
+        model: "S8",
+        purchaseDate: ago(900),
+        priceMinor: 4999,
+        currency: "EUR",
+        warrantyEnd: ago(170),
+        location: HOME,
+      },
+      {
+        key: "nas",
+        category: "Server",
+        manufacturer: "Example Systems",
+        model: "Cube 4",
+        purchaseDate: ago(200),
+        priceMinor: 54900,
+        currency: "EUR",
+        warrantyEnd: addDays(today, 530),
+        location: HOME,
+      },
+      {
+        key: "cable",
+        category: "Cable",
+        model: "Cat 6, 2 m",
+        purchaseDate: ago(200),
+        priceMinor: 2490,
+        currency: "EUR",
+        quantity: 10,
+        location: HOME,
+      },
+      {
+        key: "disk",
+        category: "Disk",
+        manufacturer: "Example Storage",
+        model: "8 TB",
+        purchaseDate: ago(60),
+        priceMinor: 17900,
+        currency: "EUR",
+        warrantyEnd: addDays(today, 1035),
+        location: HOME,
+        condition: "spare",
+      },
+    ],
+    devices: [
+      {
+        name: "router",
+        form: "physical",
+        roles: ["router", "internet_gateway", "switch", "access_point"],
+        location: HOME,
+        hardware: "router",
+        interfaces: [
+          {
+            network: "LAN",
+            mac: mac("01"),
+            hostname: "router.example.com",
+            gateway: true,
+            addresses: [lan("192.0.2.1"), lan("2001:db8:1::1")],
+          },
+          { network: "Internet", addresses: [lan("203.0.113.250", "dhcp")] },
+        ],
+      },
+      {
+        name: "office-switch",
+        form: "physical",
+        roles: ["switch"],
+        location: HOME,
+        hardware: "switch",
+        interfaces: [{ network: "LAN", mac: mac("02"), addresses: [lan("192.0.2.2")] }],
+      },
+      {
+        name: "nas",
+        form: "physical",
+        roles: ["server", "storage"],
+        location: HOME,
+        hardware: "nas",
+        interfaces: [
+          {
+            network: "LAN",
+            name: "eth0",
+            mac: mac("05"),
+            hostname: "nas.example.com",
+            addresses: [lan("192.0.2.5")],
+          },
+        ],
+      },
+      {
+        name: "pve1",
+        form: "physical",
+        roles: ["server"],
+        location: HOME,
+        notes: "Under the desk. Wake-on-LAN is enabled.",
+        interfaces: [
+          { network: "LAN", name: "vmbr0", mac: mac("08"), addresses: [lan("192.0.2.8")] },
+        ],
+      },
+      {
+        name: "apphost",
+        form: "virtual",
+        roles: ["server"],
+        location: HOME,
+        interfaces: [
+          {
+            network: "LAN",
+            name: "eth0",
+            mac: mac("10"),
+            hostname: "apphost.example.com",
+            addresses: [lan("192.0.2.10"), lan("2001:db8:1::10")],
+          },
+          { network: "VPN", name: "tailscale0", addresses: [lan("198.51.100.10")] },
+        ],
+      },
+      {
+        name: "laptop",
+        form: "physical",
+        roles: ["client"],
+        location: HOME,
+        interfaces: [
+          { network: "LAN", mac: mac("21"), addresses: [lan("192.0.2.21", "dhcp")] },
+          { network: "VPN", addresses: [lan("198.51.100.21")] },
+        ],
+      },
+      {
+        name: "phone",
+        form: "physical",
+        roles: ["client"],
+        location: HOME,
+        interfaces: [
+          {
+            network: "LAN",
+            mac: PHONE_MAC,
+            hostname: "phone.local",
+            addresses: [lan("192.0.2.50", "dhcp")],
+          },
+        ],
+      },
+      {
+        name: "web1",
+        form: "hosted",
+        roles: ["server"],
+        location: CLOUD,
+        interfaces: [
+          {
+            network: "Cloud network",
+            hostname: "web1.example.org",
+            addresses: [lan("203.0.113.20")],
+          },
+          { network: "VPN", addresses: [lan("198.51.100.20")] },
+        ],
+      },
+    ],
+  };
+}
+
+const found = (ip: string, mac: string, hostname: string | null = null): FoundHost => ({
+  ip,
+  mac,
+  hostname,
+});
+
 /** The whole data set for `today`. */
 export function demoDataset({ today }: { today: string }): DemoDataset {
-  // `today` anchors every date once the app's domain data lands here.
-  void today;
   return {
     owner: { name: "Alex", ...DEMO_LOGIN },
     partner: { name: "Sam", email: "sam@example.com", password: DEMO_LOGIN.password },
     invitation: { email: "robin@example.com", role: "viewer" },
-    main: { name: "Home" },
-    second: { name: "Club" },
+    main: home(today),
+    second: { name: "Club", locations: [], networks: [], hardware: [], devices: [] },
     probe: {
       name: "apphost",
       interfaces: [
         {
           name: "eth0",
-          mac: "02:00:5e:00:53:10",
+          mac: mac("10"),
           addresses: ["192.0.2.10/24", "2001:db8:1::10/64"],
         },
         { name: "tailscale0", mac: null, addresses: ["198.51.100.10/32"] },
       ],
+    },
+    scan: {
+      hosts: [
+        found("192.0.2.1", mac("01"), "router.example.com"),
+        found("192.0.2.2", mac("02")),
+        found("192.0.2.5", mac("05"), "nas.example.com"),
+        found("192.0.2.8", mac("08"), "pve1.example.com"),
+        found("192.0.2.10", mac("10"), "apphost.example.com"),
+        found("192.0.2.21", mac("21"), "laptop.local"),
+        found("192.0.2.30", mac("30"), "printer.local"),
+        found("192.0.2.41", mac("41"), "living-room-tv.local"),
+        found("192.0.2.50", PHONE_MAC, "phone.local"),
+        found("192.0.2.57", "06:00:5e:00:53:57", "tablet.local"),
+        found("192.0.2.99", mac("99")),
+      ],
+      ignored: ["192.0.2.99"],
     },
   };
 }

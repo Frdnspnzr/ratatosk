@@ -1,0 +1,49 @@
+import { HARDWARE_CONDITIONS } from "@ratatosk/core";
+import { z } from "zod";
+import { hardware, locations } from "../db/schema.ts";
+import { findInWorkspace } from "../lib/find.ts";
+import { calendarDate } from "../lib/schemas.ts";
+import type { Tx } from "../workspaces/create.ts";
+
+const currencies = new Set(Intl.supportedValuesOf("currency"));
+const shortText = z.string().trim().max(200).default("");
+
+export const hardwareInput = z
+  .object({
+    category: z.string().trim().min(1).max(100),
+    manufacturer: shortText,
+    model: shortText,
+    serialNumber: shortText,
+    purchaseDate: calendarDate.nullable().default(null),
+    priceMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().default(null),
+    currency: z
+      .string()
+      .refine((code) => currencies.has(code), "unknown currency")
+      .nullable()
+      .default(null),
+    seller: shortText,
+    warrantyEnd: calendarDate.nullable().default(null),
+    locationId: z.uuid().nullable().default(null),
+    condition: z.enum(HARDWARE_CONDITIONS).default("in_use"),
+    quantity: z.number().int().min(1).max(100_000).default(1),
+    notes: z.string().trim().max(5000).default(""),
+  })
+  .refine((value) => value.priceMinor === null || value.currency !== null, {
+    message: "a price needs a currency",
+    path: ["currency"],
+  });
+
+export async function insertHardware(
+  tx: Tx,
+  workspaceId: string,
+  input: z.output<typeof hardwareInput>,
+): Promise<string> {
+  if (input.locationId) {
+    await findInWorkspace(tx, locations, workspaceId, input.locationId, "Location");
+  }
+  const [row] = await tx
+    .insert(hardware)
+    .values({ ...input, workspaceId })
+    .returning({ id: hardware.id });
+  return (row as { id: string }).id;
+}

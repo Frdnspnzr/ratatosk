@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   AppShell,
   Box,
   Burger,
@@ -10,6 +11,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { IconSearch } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -24,12 +26,19 @@ import { useEffect } from "react";
 import { queryClient } from "./query-client.ts";
 import { AccountPage } from "./routes/account.tsx";
 import { LoginPage, SetupPage } from "./routes/auth.tsx";
+import { DevicePage } from "./routes/device.tsx";
+import { DevicesPage } from "./routes/devices.tsx";
+import { DiscoveryPage } from "./routes/discovery.tsx";
+import { HardwareItemPage, HardwarePage } from "./routes/hardware.tsx";
 import { InvitePage } from "./routes/invite.tsx";
+import { LocationsPage } from "./routes/locations.tsx";
 import { MembersPage } from "./routes/members.tsx";
+import { NetworkPage, NetworksPage } from "./routes/networks.tsx";
 import { PlannedPage } from "./routes/planned.tsx";
 import { SystemPage } from "./routes/system.tsx";
 import { UsersPage } from "./routes/users.tsx";
 import { WorkspaceSettingsPage, WorkspacesPage } from "./routes/workspaces.tsx";
+import { openSearch, Search } from "./search.tsx";
 import { DASHBOARD, findSection } from "./sections.ts";
 import { meQuery, safeRedirect, setupQuery } from "./session.ts";
 import { Brand, Sidebar } from "./sidebar.tsx";
@@ -135,8 +144,18 @@ function AppLayout() {
         <Group h="100%" px="md" gap="sm" wrap="nowrap">
           <Burger opened={navOpened} onClick={nav.toggle} size="sm" aria-label="Navigation" />
           <Brand />
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            ml="auto"
+            aria-label="Search"
+            onClick={openSearch}
+          >
+            <IconSearch size={18} />
+          </ActionIcon>
         </Group>
       </AppShell.Header>
+      {workspaceId && <Search workspaceId={workspaceId} />}
       <AppShell.Navbar visibleFrom="sm" bg="dark.8">
         <Sidebar workspaceId={workspaceId} />
       </AppShell.Navbar>
@@ -232,6 +251,47 @@ const membersRoute = createRoute({
   component: MembersPage,
 });
 
+const devicesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/devices",
+  component: DevicesPage,
+});
+const deviceRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/devices/$deviceId",
+  component: DevicePage,
+});
+const networksRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/networks",
+  component: NetworksPage,
+});
+const networkRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/networks/$networkId",
+  component: NetworkPage,
+});
+const hardwareListRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/hardware",
+  component: HardwarePage,
+});
+const hardwareItemRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/hardware/$hardwareId",
+  component: HardwareItemPage,
+});
+const locationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/locations",
+  component: LocationsPage,
+});
+const discoveryRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/discovery",
+  component: DiscoveryPage,
+});
+
 /** Areas that aren't built yet (sections.ts). A finished area gets its own route, which wins. */
 const plannedRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -282,6 +342,14 @@ export const router = createRouter({
         workspaceOverviewRoute,
         membersRoute,
         workspaceSettingsRoute,
+        devicesRoute,
+        deviceRoute,
+        networksRoute,
+        networkRoute,
+        hardwareListRoute,
+        hardwareItemRoute,
+        locationsRoute,
+        discoveryRoute,
         plannedRoute,
       ]),
       accountSettingsRoute,

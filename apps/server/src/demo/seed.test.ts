@@ -69,7 +69,24 @@ describe("seedDemo", () => {
 
     const owner = client();
     await owner.post("/auth/sign-in/email", dataset.owner);
-    const me = (await (await owner.get("/me")).json()) as { workspaces: { name: string }[] };
+    const me = (await (await owner.get("/me")).json()) as {
+      workspaces: { id: string; name: string }[];
+    };
     expect(me.workspaces.map((w) => w.name)).toEqual([dataset.main.name]);
+
+    const base = `/workspaces/${me.workspaces[0]?.id}`;
+    const inventory = (await (await owner.get(`${base}/inventory`)).json()) as {
+      devices: { name: string; roles: string[]; interfaces: { gateway: boolean }[] }[];
+    };
+    expect(inventory.devices).toHaveLength(dataset.main.devices.length);
+    const router = inventory.devices.find((d) => d.name === "router");
+    expect(router?.roles).toEqual(["router", "internet_gateway", "switch", "access_point"]);
+    expect(router?.interfaces.some((i) => i.gateway)).toBe(true);
+
+    const { hosts } = (await (await owner.get(`${base}/discovery`)).json()) as {
+      hosts: { deviceId: string | null; ignored: boolean }[];
+    };
+    expect(hosts.filter((h) => !h.deviceId && !h.ignored)).toHaveLength(3);
+    expect(hosts.filter((h) => h.ignored)).toHaveLength(1);
   });
 });

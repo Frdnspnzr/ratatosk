@@ -3,7 +3,7 @@
 id: RTK-8
 title: Scan the network and create devices quickly
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Discovery]
 milestone: "0.2"
@@ -19,3 +19,8 @@ Entering a home network by hand takes an evening. Scan it, tick what is wanted, 
 - Several rows can be named, given roles and created at once, or assigned to an existing device.
 - Rows can be ignored; ignored ones stay hidden until asked for.
 - Randomized MAC addresses are marked as private and don't count as new devices again and again.
+
+## Notes
+
+How it scans without privileges: [ADR 0107](../adr/0107-scanning-by-arp-without-privileges.md). Of a
+network larger than a /22 only the /22 around the probe is scanned.

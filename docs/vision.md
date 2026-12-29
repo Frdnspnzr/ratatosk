@@ -36,10 +36,10 @@ updated as work lands; the plan is in the [backlog](backlog/README.md).
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | R1  | Runs in Docker on any Linux host, including an LXC. Updates from the UI, backup first, only images built by this repository's CI.             | Done          |
 | R2  | Data belongs to a workspace, so a hosted version for many customers stays possible ([ADR 0027](adr/0027-workspace-as-isolation-boundary.md)). | Done          |
-| R3  | Hardware inventory: purchase date, price, warranty and more for anything bought, cables included.                                             | Planned (0.2) |
-| R4  | Devices, physical, virtual or hosted, each with any number of roles, interfaces, MAC and IP addresses.                                        | Planned (0.2) |
-| R5  | Logical networks: LAN and Wi-Fi sharing one address space, provider networks, VPN overlays, the internet.                                     | Planned (0.2) |
-| R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Planned (0.2) |
+| R3  | Hardware inventory: purchase date, price, warranty and more for anything bought, cables included.                                             | Done          |
+| R4  | Devices, physical, virtual or hosted, each with any number of roles, interfaces, MAC and IP addresses.                                        | Done          |
+| R5  | Logical networks: LAN and Wi-Fi sharing one address space, provider networks, VPN overlays, the internet.                                     | Done          |
+| R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Done          |
 | R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Planned (0.3) |
 | R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Planned (0.3) |
 | R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Planned (0.4) |

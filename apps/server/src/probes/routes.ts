@@ -3,13 +3,20 @@
  * `PROBE_TOKEN`, and `/api/workspaces/:workspaceId/probes`, where people see them.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { isProbeConnected, PROBE_REPORT_SECONDS, PROBE_TIMEOUT_SECONDS } from "@ratatosk/core";
+import {
+  isProbeConnected,
+  MAX_SCAN_HOSTS,
+  PROBE_REPORT_SECONDS,
+  PROBE_TIMEOUT_SECONDS,
+} from "@ratatosk/core";
 import { and, asc, count, eq, sql } from "drizzle-orm";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
 import { probes, users, workspaceMembers } from "../db/schema.ts";
+import { expireScans, recordScan, takeScanJob } from "../discovery/scans.ts";
+import { changeWorkspace, refusals } from "../lib/domain.ts";
 import { isUuid } from "../lib/uuid.ts";
 import { jsonBody } from "../lib/validate.ts";
 import { ensureOwnWorkspace } from "../workspaces/create.ts";
@@ -32,6 +39,21 @@ const probeReport = z.object({
       }),
     )
     .max(64),
+  canScan: z.boolean().default(false),
+});
+
+const scanResult = z.object({
+  name: z.string().trim().min(1).max(100),
+  hosts: z
+    .array(
+      z.object({
+        ip: z.ipv4(),
+        mac: z.string().max(17),
+        hostname: z.string().max(253).nullable(),
+      }),
+    )
+    .max(MAX_SCAN_HOSTS),
+  error: z.string().max(500).optional(),
 });
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
@@ -49,22 +71,19 @@ export function probeReportRoutes({
   now: () => Date;
 }) {
   const expected = token && sha256(`Bearer ${token}`);
-  return new Hono().post(
-    "/report",
-    async (c, next) => {
-      if (!expected) return c.json({ error: "not_found" as const }, 404);
-      const given = sha256(c.req.header("authorization") ?? "");
-      if (!timingSafeEqual(given, expected)) return c.json({ error: "unauthorized" as const }, 401);
-      await next();
-    },
-    jsonBody(probeReport),
-    async (c) => {
+  const requireToken: MiddlewareHandler = async (c, next) => {
+    if (!expected) return c.json({ error: "not_found" as const }, 404);
+    const given = sha256(c.req.header("authorization") ?? "");
+    if (!timingSafeEqual(given, expected)) return c.json({ error: "unauthorized" as const }, 401);
+    await next();
+  };
+  return new Hono()
+    .onError(refusals)
+    .post("/report", requireToken, jsonBody(probeReport), async (c) => {
       const workspaceId = await installationWorkspace(db, singlePerson);
       if (!workspaceId) return c.json({ error: "not_set_up" as const }, 503);
-      const { name, version, interfaces } = c.req.valid("json");
-      const stored = await db.transaction(async (tx) => {
-        // Serializes reports of new probes, so the limit holds.
-        await tx.execute(sql`select 1 from workspaces where id = ${workspaceId} for update`);
+      const { name, version, interfaces, canScan } = c.req.valid("json");
+      const stored = await changeWorkspace(db, workspaceId, async (tx) => {
         const [others] = await tx
           .select({ n: count() })
           .from(probes)
@@ -72,13 +91,14 @@ export function probeReportRoutes({
         if ((others?.n ?? 0) >= MAX_PROBES) return false;
         const seen = now();
         const connectedAfter = new Date(seen.getTime() - PROBE_TIMEOUT_SECONDS * 1000);
-        await tx
+        const [probe] = await tx
           .insert(probes)
           .values({
             workspaceId,
             name,
             version,
             interfaces,
+            canScan,
             connectedSince: seen,
             lastSeenAt: seen,
           })
@@ -87,17 +107,32 @@ export function probeReportRoutes({
             set: {
               version,
               interfaces,
+              canScan,
               lastSeenAt: seen,
               connectedSince: sql`case when ${probes.lastSeenAt} < ${connectedAfter.toISOString()}::timestamptz
                 then ${seen.toISOString()}::timestamptz else ${probes.connectedSince} end`,
             },
-          });
-        return true;
+          })
+          .returning({ id: probes.id });
+        await expireScans(tx, workspaceId, seen);
+        return { scan: canScan && probe ? await takeScanJob(tx, probe.id) : undefined };
       });
       if (!stored) return c.json({ error: "too_many_probes" as const }, 409);
-      return c.json({ nextReportSeconds: PROBE_REPORT_SECONDS });
-    },
-  );
+      return c.json({
+        nextReportSeconds: PROBE_REPORT_SECONDS,
+        ...(stored.scan && { scan: stored.scan }),
+      });
+    })
+    .post("/scans/:scanId", requireToken, jsonBody(scanResult), async (c) => {
+      const workspaceId = await installationWorkspace(db, singlePerson);
+      const scanId = c.req.param("scanId");
+      if (!workspaceId || !isUuid(scanId)) return c.json({ error: "not_found" as const }, 404);
+      const { name, hosts, error } = c.req.valid("json");
+      await changeWorkspace(db, workspaceId, (tx) =>
+        recordScan(tx, { workspaceId, scanId, probeName: name, hosts, error, now: now() }),
+      );
+      return c.body(null, 204);
+    });
 }
 
 /**

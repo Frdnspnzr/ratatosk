@@ -3,8 +3,10 @@
  * so the data obeys the same rules as data a person enters. Only what the API cannot do (e.g.
  * state an import or a background job would leave) is written directly through `db`.
  */
-import { SINGLE_PERSON_MODE } from "@ratatosk/core";
+import { INTERNET_NETWORK_NAME, SINGLE_PERSON_MODE } from "@ratatosk/core";
 import type { Database } from "../db/client.ts";
+import { probes, scans } from "../db/schema.ts";
+import { recordScan } from "../discovery/scans.ts";
 import type { DemoDataset, DemoWorkspace } from "./dataset.ts";
 
 /** What the seed needs from a client: requests to `/api/…` with a session. */
@@ -77,7 +79,6 @@ export async function seedDemo({
   db,
   client,
   dataset,
-  today,
   log = () => {},
   singlePerson = SINGLE_PERSON_MODE,
 }: {
@@ -100,14 +101,16 @@ export async function seedDemo({
     const own = me.workspaces[0];
     if (!own) throw new Error("demo seed: no workspace in single-person mode");
     await call(owner, "PATCH", `/workspaces/${own.id}`, { name: dataset.main.name });
-    await seedWorkspace({ db, client: owner, id: own.id, workspace: dataset.main, today, log });
+    await seedWorkspace({ client: owner, id: own.id, workspace: dataset.main, log });
+    await seedScan({ db, client: owner, id: own.id, dataset });
     return { workspaces: 1 };
   }
 
   const main = await createWorkspace(owner, dataset.main);
-  await seedWorkspace({ db, client: owner, id: main.id, workspace: dataset.main, today, log });
+  await seedWorkspace({ client: owner, id: main.id, workspace: dataset.main, log });
+  await seedScan({ db, client: owner, id: main.id, dataset });
   const second = await createWorkspace(owner, dataset.second);
-  await seedWorkspace({ db, client: owner, id: second.id, workspace: dataset.second, today, log });
+  await seedWorkspace({ client: owner, id: second.id, workspace: dataset.second, log });
 
   const invite = await call<{ url: string }>(owner, "POST", `/workspaces/${main.id}/invitations`, {
     role: "editor",
@@ -126,15 +129,103 @@ function createWorkspace(client: ApiClient, workspace: DemoWorkspace): Promise<{
 
 /** Loads the app's domain data into one workspace (`id`). */
 async function seedWorkspace({
+  client,
+  id,
   workspace,
   log,
+}: {
+  client: ApiClient;
+  id: string;
+  workspace: DemoWorkspace;
+  log: (message: string) => void;
+}): Promise<void> {
+  log(`workspace ${workspace.name}`);
+  const base = `/workspaces/${id}`;
+  const create = async (path: string, body: unknown) =>
+    (await call<{ id: string }>(client, "POST", `${base}/${path}`, body)).id;
+  const inventory = await call<{
+    locations: { id: string; name: string }[];
+    networks: { id: string; name: string }[];
+  }>(client, "GET", `${base}/inventory`);
+  const locations = new Map(inventory.locations.map((l) => [l.name, l.id]));
+  const networks = new Map(inventory.networks.map((n) => [n.name, n.id]));
+  const hardware = new Map<string, string>();
+  if (!networks.has(INTERNET_NETWORK_NAME)) throw new Error("demo seed: the internet is missing");
+
+  for (const name of workspace.locations) locations.set(name, await create("locations", { name }));
+  for (const network of workspace.networks) {
+    networks.set(network.name, await create("networks", network));
+  }
+  for (const { key, location, ...item } of workspace.hardware) {
+    const body = { ...item, locationId: locations.get(location) };
+    hardware.set(key, await create("hardware", body));
+  }
+  for (const { interfaces, location, hardware: key, ...device } of workspace.devices) {
+    const deviceId = await create("devices", {
+      ...device,
+      locationId: locations.get(location),
+      hardwareId: key ? hardware.get(key) : null,
+    });
+    for (const { network, addresses, ...entry } of interfaces) {
+      await create(`devices/${deviceId}/interfaces`, {
+        ...entry,
+        networkId: networks.get(network),
+        addresses: addresses.map(([address, method]) => ({ address, method })),
+      });
+    }
+  }
+}
+
+/** A finished scan: the probe's side of it has no session, so it is written directly. */
+async function seedScan({
+  db,
+  client,
+  id,
+  dataset,
 }: {
   db: Database;
   client: ApiClient;
   id: string;
-  workspace: DemoWorkspace;
-  today: string;
-  log: (message: string) => void;
+  dataset: DemoDataset;
 }): Promise<void> {
-  log(`workspace ${workspace.name}`);
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    const [probe] = await tx
+      .insert(probes)
+      .values({
+        ...dataset.probe,
+        workspaceId: id,
+        version: "demo",
+        canScan: true,
+        connectedSince: now,
+        lastSeenAt: now,
+      })
+      .returning({ id: probes.id });
+    if (!probe) throw new Error("demo seed: no probe");
+    const [scan] = await tx
+      .insert(scans)
+      .values({ workspaceId: id, probeId: probe.id, status: "running", ranges: ["192.0.2.0/24"] })
+      .returning({ id: scans.id });
+    if (!scan) throw new Error("demo seed: no scan");
+    await recordScan(tx, {
+      workspaceId: id,
+      scanId: scan.id,
+      probeName: dataset.probe.name,
+      hosts: dataset.scan.hosts,
+      now,
+    });
+  });
+  const { hosts } = await call<{ hosts: { id: string; addresses: string[] }[] }>(
+    client,
+    "GET",
+    `/workspaces/${id}/discovery`,
+  );
+  const hostIds = hosts
+    .filter((host) => host.addresses.some((a) => dataset.scan.ignored.includes(a)))
+    .map((host) => host.id);
+  const res = await client.request("POST", `/workspaces/${id}/discovery/ignore`, {
+    hostIds,
+    ignored: true,
+  });
+  if (!res.ok) throw new Error(`demo seed: ignoring hosts → ${res.status}`);
 }
