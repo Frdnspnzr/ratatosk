@@ -1,5 +1,5 @@
 /** Ping, TCP and HTTP(S) (RTK-12). They only ever read; the machine's parts are injected. */
-import type { CheckConfig, CheckOutcome } from "@ratatosk/core";
+import type { CheckOutcome, ProbeCheckConfig } from "@ratatosk/core";
 
 export interface Answer {
   outcome: CheckOutcome;
@@ -63,7 +63,7 @@ async function ping(host: string, deps: CheckDeps): Promise<Answer> {
 }
 
 async function http(
-  config: Extract<CheckConfig, { type: "http" }>,
+  config: Extract<ProbeCheckConfig, { type: "http" }>,
   deps: CheckDeps,
 ): Promise<Answer> {
   const { expectedStatus, text, ignoreCertificate } = config;
@@ -101,7 +101,7 @@ async function http(
   return answer("ok");
 }
 
-export async function runCheck(config: CheckConfig, deps: CheckDeps): Promise<Answer> {
+export async function runCheck(config: ProbeCheckConfig, deps: CheckDeps): Promise<Answer> {
   try {
     switch (config.type) {
       case "ping":

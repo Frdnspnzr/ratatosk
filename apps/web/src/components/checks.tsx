@@ -7,12 +7,20 @@ import {
   Input,
   NumberInput,
   SegmentedControl,
+  Select,
   Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
-import { CERTIFICATE_WARNING_DAYS } from "@ratatosk/core";
+import {
+  CERTIFICATE_WARNING_DAYS,
+  type InterfaceRef,
+  interfaceRefOf,
+  resolveCheckConfig,
+  type TargetInterface,
+  targetAddress,
+} from "@ratatosk/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { api } from "../api.ts";
@@ -25,20 +33,52 @@ import { DeleteButton, ErrorAlert, FormModal } from "./ui.tsx";
 type Config = Check["config"];
 type Target = { deviceId: string; serviceId: null } | { serviceId: string; deviceId: null };
 
-export const describeCheck = (config: Config) =>
-  config.type === "ping"
-    ? `Ping ${config.host}`
-    : config.type === "tcp"
-      ? `TCP ${config.host}:${config.port}`
-      : config.url;
+/** An interface a target can be taken from, with a name to choose it by. */
+export type CheckInterface = TargetInterface & { label: string };
+
+export function describeCheck(config: Config, interfaces: readonly CheckInterface[]) {
+  const resolved = resolveCheckConfig(config, interfaces).config;
+  const kind = config.type === "ping" ? "Ping" : config.type === "tcp" ? "TCP" : "HTTP";
+  if (!resolved) return `${kind} (no target)`;
+  return resolved.type === "ping"
+    ? `Ping ${resolved.host}`
+    : resolved.type === "tcp"
+      ? `TCP ${resolved.host}:${resolved.port}`
+      : resolved.url;
+}
+
+const BY_HAND = "hand";
+const refValue = ({ interfaceId, use }: InterfaceRef) => `${use}:${interfaceId}`;
+
+const targetOptions = (interfaces: readonly CheckInterface[]) => [
+  { value: BY_HAND, label: "Enter it yourself" },
+  ...interfaces.flatMap((entry) => {
+    const address = targetAddress(entry);
+    return [
+      ...(address
+        ? [{ value: `address:${entry.id}`, label: `${entry.label}: IP address (${address})` }]
+        : []),
+      ...(entry.hostname
+        ? [
+            {
+              value: `hostname:${entry.id}`,
+              label: `${entry.label}: host name (${entry.hostname})`,
+            },
+          ]
+        : []),
+    ];
+  }),
+];
 
 function CheckModal({
   target,
   check,
   initial,
+  interfaces,
   onClose,
 }: {
   target: Target;
+  interfaces: CheckInterface[];
   check?: Check;
   initial?: Config | undefined;
   onClose: () => void;
@@ -46,10 +86,18 @@ function CheckModal({
   const workspaceId = useWorkspaceId();
   const config = check?.config ?? initial;
   const [type, setType] = useState<Config["type"]>(config?.type ?? "http");
-  const [host, setHost] = useState(config && config.type !== "http" ? config.host : "");
+  const ref = config && interfaceRefOf(config);
+  const [source, setSource] = useState(ref ? refValue(ref) : BY_HAND);
+  const [host, setHost] = useState(
+    config && config.type !== "http" && typeof config.host === "string" ? config.host : "",
+  );
   const [port, setPort] = useState<number | string>(config?.type === "tcp" ? config.port : "");
   const web = config?.type === "http" ? config : undefined;
-  const [url, setUrl] = useState(web?.url ?? "");
+  const [url, setUrl] = useState(typeof web?.url === "string" ? web.url : "");
+  const linked = typeof web?.url === "object" ? web.url : undefined;
+  const [scheme, setScheme] = useState<"http" | "https">(linked?.scheme ?? "https");
+  const [webPort, setWebPort] = useState<number | string>(linked?.port ?? "");
+  const [path, setPath] = useState(linked?.path ?? "");
   const [expectedStatus, setExpectedStatus] = useState<number | string>(web?.expectedStatus ?? "");
   const [text, setText] = useState(web?.text ?? "");
   const [ignoreCertificate, setIgnore] = useState(web?.ignoreCertificate ?? false);
@@ -59,18 +107,25 @@ function CheckModal({
   const [interval, setSeconds] = useState<number | string>(check?.intervalSeconds ?? 60);
 
   const save = useChange(async () => {
+    const [use, interfaceId] = source.split(":");
+    const from =
+      source === BY_HAND
+        ? undefined
+        : { interfaceId: interfaceId as string, use: use as InterfaceRef["use"] };
     const json = {
       ...target,
       probeId: check?.probeId ?? null,
       intervalSeconds: Number(interval) || 60,
       config:
         type === "ping"
-          ? { type, host }
+          ? { type, host: from ?? host }
           : type === "tcp"
-            ? { type, host, port: Number(port) }
+            ? { type, host: from ?? host, port: Number(port) }
             : {
                 type,
-                url,
+                url: from
+                  ? { ...from, scheme, port: webPort === "" ? null : Number(webPort), path }
+                  : url,
                 expectedStatus: expectedStatus === "" ? null : Number(expectedStatus),
                 text,
                 ignoreCertificate,
@@ -101,14 +156,57 @@ function CheckModal({
           onChange={(value) => setType(value as Config["type"])}
         />
       </Input.Wrapper>
+      {(interfaces.length > 0 || source !== BY_HAND) && (
+        <Select
+          label="Target"
+          description="Taken from an interface, it follows when that changes"
+          data={targetOptions(interfaces)}
+          value={source}
+          onChange={(value) => setSource(value ?? BY_HAND)}
+          allowDeselect={false}
+        />
+      )}
       {type === "http" ? (
         <>
-          <TextInput
-            label="URL"
-            required
-            value={url}
-            onChange={(e) => setUrl(e.currentTarget.value)}
-          />
+          {source === BY_HAND ? (
+            <TextInput
+              label="URL"
+              required
+              value={url}
+              onChange={(e) => setUrl(e.currentTarget.value)}
+            />
+          ) : (
+            <>
+              <Input.Wrapper label="Protocol">
+                <SegmentedControl
+                  fullWidth
+                  data={[
+                    { value: "https", label: "HTTPS" },
+                    { value: "http", label: "HTTP" },
+                  ]}
+                  value={scheme}
+                  onChange={(value) => setScheme(value as "http" | "https")}
+                />
+              </Input.Wrapper>
+              <Group grow align="flex-start">
+                <NumberInput
+                  label="Port"
+                  description="Empty: the usual one"
+                  min={1}
+                  max={65535}
+                  allowDecimal={false}
+                  value={webPort}
+                  onChange={setWebPort}
+                />
+                <TextInput
+                  label="Path"
+                  description="Empty: /"
+                  value={path}
+                  onChange={(e) => setPath(e.currentTarget.value)}
+                />
+              </Group>
+            </>
+          )}
           <NumberInput
             label="Expected status"
             description="Empty: any success, after following redirects"
@@ -140,12 +238,14 @@ function CheckModal({
         </>
       ) : (
         <Group grow>
-          <TextInput
-            label="Host or IP address"
-            required
-            value={host}
-            onChange={(e) => setHost(e.currentTarget.value)}
-          />
+          {source === BY_HAND && (
+            <TextInput
+              label="Host or IP address"
+              required
+              value={host}
+              onChange={(e) => setHost(e.currentTarget.value)}
+            />
+          )}
           {type === "tcp" && (
             <NumberInput
               label="Port"
@@ -171,7 +271,15 @@ function CheckModal({
   );
 }
 
-function CheckRow({ target, check }: { target: Target; check: Check }) {
+function CheckRow({
+  target,
+  check,
+  interfaces,
+}: {
+  target: Target;
+  check: Check;
+  interfaces: CheckInterface[];
+}) {
   const workspaceId = useWorkspaceId();
   const isOwner = useIsOwner();
   const [editing, setEditing] = useState(false);
@@ -182,7 +290,7 @@ function CheckRow({ target, check }: { target: Target; check: Check }) {
       }),
     ),
   );
-  const name = describeCheck(check.config);
+  const name = describeCheck(check.config, interfaces);
   return (
     <Group justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -213,7 +321,14 @@ function CheckRow({ target, check }: { target: Target; check: Check }) {
           <DeleteButton what={name} deletion={deletion} />
         </Group>
       )}
-      {editing && <CheckModal target={target} check={check} onClose={() => setEditing(false)} />}
+      {editing && (
+        <CheckModal
+          target={target}
+          check={check}
+          interfaces={interfaces}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </Group>
   );
 }
@@ -222,11 +337,14 @@ export function ChecksCard({
   target,
   checks,
   suggestions,
+  interfaces = [],
 }: {
   target: Target;
   checks: Check[];
   /** Offered from what is known about the thing, unless there is such a check. */
   suggestions: Config[];
+  /** Of the device, to take targets from. */
+  interfaces?: CheckInterface[];
 }) {
   const workspaceId = useWorkspaceId();
   const isOwner = useIsOwner();
@@ -234,7 +352,7 @@ export function ChecksCard({
   const own = checks.filter((c) =>
     target.deviceId ? c.deviceId === target.deviceId : c.serviceId === target.serviceId,
   );
-  const have = new Set(own.map((c) => describeCheck(c.config)));
+  const have = new Set(own.map((c) => describeCheck(c.config, interfaces)));
   const accept = useChange((config: Config) =>
     send(
       api.workspaces[":workspaceId"].checks.$post({
@@ -265,21 +383,21 @@ export function ChecksCard({
           </Text>
         )}
         {own.map((check) => (
-          <CheckRow key={check.id} target={target} check={check} />
+          <CheckRow key={check.id} target={target} check={check} interfaces={interfaces} />
         ))}
         {isOwner && (
           <Group gap="xs">
             {suggestions
-              .filter((config) => !have.has(describeCheck(config)))
+              .filter((config) => !have.has(describeCheck(config, interfaces)))
               .map((config) => (
                 <Button
-                  key={describeCheck(config)}
+                  key={describeCheck(config, interfaces)}
                   size="xs"
                   variant="default"
                   loading={accept.isPending && accept.variables === config}
                   onClick={() => accept.mutate(config)}
                 >
-                  Suggested: {describeCheck(config)}
+                  Suggested: {describeCheck(config, interfaces)}
                 </Button>
               ))}
           </Group>
@@ -289,7 +407,8 @@ export function ChecksCard({
       {adding && (
         <CheckModal
           target={target}
-          initial={suggestions.find((config) => !have.has(describeCheck(config)))}
+          interfaces={interfaces}
+          initial={suggestions.find((config) => !have.has(describeCheck(config, interfaces)))}
           onClose={() => setAdding(false)}
         />
       )}

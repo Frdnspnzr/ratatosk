@@ -4,16 +4,18 @@
  */
 import {
   DEFAULT_CHECK_INTERVAL_SECONDS,
+  interfaceRefOf,
   isCheckHost,
   MAX_CHECKS,
   MIN_CHECK_INTERVAL_SECONDS,
+  resolveCheckConfig,
 } from "@ratatosk/core";
 import { count, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { checks, devices, probes, services } from "../db/schema.ts";
+import { checks, devices, interfaces, probes, services } from "../db/schema.ts";
 import { changeWorkspace, conflict, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { isUuid } from "../lib/uuid.ts";
@@ -22,16 +24,26 @@ import type { Tx } from "../workspaces/create.ts";
 
 const host = z.string().trim().refine(isCheckHost, "not a host name or IP address");
 
+const interfaceRef = z.object({ interfaceId: z.uuid(), use: z.enum(["address", "hostname"]) });
+const target = z.union([host, interfaceRef]);
+
+const webAddress = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((value) => /^https?:\/\//i.test(value) && URL.canParse(value), "not a web address");
+const interfaceUrl = interfaceRef.extend({
+  scheme: z.enum(["http", "https"]),
+  port: z.number().int().min(1).max(65535).nullable().default(null),
+  path: z.string().trim().max(2000).default(""),
+});
+
 const config = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ping"), host }),
-  z.object({ type: z.literal("tcp"), host, port: z.number().int().min(1).max(65535) }),
+  z.object({ type: z.literal("ping"), host: target }),
+  z.object({ type: z.literal("tcp"), host: target, port: z.number().int().min(1).max(65535) }),
   z.object({
     type: z.literal("http"),
-    url: z
-      .string()
-      .trim()
-      .max(2000)
-      .refine((value) => /^https?:\/\//i.test(value) && URL.canParse(value), "not a web address"),
+    url: z.union([webAddress, interfaceUrl]),
     expectedStatus: z.number().int().min(100).max(599).nullable().default(null),
     text: z.string().max(200).default(""),
     ignoreCertificate: z.boolean().default(false),
@@ -66,6 +78,13 @@ async function assertTarget(tx: Tx, workspaceId: string, input: z.output<typeof 
     if (device.roles.length === 1 && device.roles[0] === "client") {
       throw conflict("client_only", "A device that is only a client is not monitored.");
     }
+  }
+  const ref = interfaceRefOf(input.config);
+  if (ref) {
+    const entry = await findInWorkspace(tx, interfaces, workspaceId, ref.interfaceId, "Interface");
+    if (entry.deviceId !== input.deviceId) throw notFound("Interface");
+    const { missing } = resolveCheckConfig(input.config, [entry]);
+    if (missing) throw conflict("no_target", missing);
   }
   if (input.probeId) {
     const rows = await tx

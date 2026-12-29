@@ -155,3 +155,69 @@ describe("checks and status", () => {
     expect(await refused(res)).toBe("client_only");
   });
 });
+
+describe("targets taken from an interface", () => {
+  async function setup() {
+    const network = await create("networks", {
+      name: "LAN",
+      kind: "lan",
+      ranges: ["192.0.2.0/24"],
+    });
+    const host = await server("host");
+    const entry = (address: string, hostname = "host.example.com") => ({
+      networkId: network,
+      hostname,
+      addresses: [{ address, method: "dhcp" }],
+    });
+    const id = await create(`devices/${host}/interfaces`, entry("192.0.2.10"));
+    const url = `${base}/devices/${host}/interfaces/${id}`;
+    return { host, id, url, entry };
+  }
+  const handedOut = async () =>
+    ((await report()).checks ?? []).map((c) => (c as unknown as { config: object }).config);
+
+  it("follows the interface", async () => {
+    const { host, id, url, entry } = await setup();
+    await create("checks", {
+      deviceId: host,
+      config: { type: "ping", host: { interfaceId: id, use: "address" } },
+    });
+    await create("checks", {
+      deviceId: host,
+      config: {
+        type: "http",
+        url: { interfaceId: id, use: "hostname", scheme: "http", port: 8080, path: "health" },
+      },
+    });
+    expect(await handedOut()).toMatchObject([
+      { host: "192.0.2.10" },
+      { url: "http://host.example.com:8080/health" },
+    ]);
+    const changed = await owner.put(url, entry("192.0.2.20", "new.example.com"));
+    expect(changed.status).toBe(204);
+    expect(await handedOut()).toMatchObject([
+      { host: "192.0.2.20" },
+      { url: "http://new.example.com:8080/health" },
+    ]);
+  });
+
+  it("is unknown once there is nothing to take, and keeps the interface", async () => {
+    const { host, id, url, entry } = await setup();
+    const check = await create("checks", {
+      deviceId: host,
+      config: { type: "tcp", host: { interfaceId: id, use: "hostname" }, port: 22 },
+    });
+    await results("ok", check);
+    expect(await refused(await owner.delete(url))).toBe("in_use");
+    await owner.put(url, entry("192.0.2.10", ""));
+    expect((await report()).checks).toEqual([]);
+    expect((await state()).things[host]?.status).toBe("unknown");
+  });
+
+  it("only takes an interface of the checked device that has the target", async () => {
+    const { id } = await setup();
+    const other = await server("other");
+    const config = { type: "ping", host: { interfaceId: id, use: "address" } };
+    expect((await owner.post(`${base}/checks`, { deviceId: other, config })).status).toBe(404);
+  });
+});

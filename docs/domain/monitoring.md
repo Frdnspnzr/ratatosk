@@ -48,4 +48,12 @@ suits certificates that live only a day or so and renew themselves. An expired c
 fails (unless the check doesn't verify it).
 
 Without an expected status, HTTP follows up to five redirects and takes any success. Checks are
-offered from what is known (an address, a service's URL) and only created when accepted.
+offered from what is known (an interface's address, a service's URL) and only created when accepted.
+
+### Targets
+
+A target is typed in, or, for a check on a device, taken from one of its interfaces: the IP address
+(IPv4 first) or the host name. For HTTP the protocol, port and path are chosen next to it. A linked
+target is filled in each time the checks are handed to the probe, so it follows the interface. If
+there is nothing left to take (say, the host name was removed), the check isn't run and is Unknown.
+An interface that checks take a target from can't be deleted.

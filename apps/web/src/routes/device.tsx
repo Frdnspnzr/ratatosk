@@ -21,7 +21,6 @@ import {
 } from "../components/ui.tsx";
 import {
   type Device,
-  deviceAddresses,
   hardwareName,
   type Interface,
   type Inventory,
@@ -132,9 +131,19 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
         <ChecksCard
           target={{ deviceId: device.id, serviceId: null }}
           checks={inventory.checks}
-          suggestions={deviceAddresses(device)
+          interfaces={device.interfaces.map((entry) => ({
+            ...entry,
+            label: [inventory.networks.find((n) => n.id === entry.networkId)?.name, entry.name]
+              .filter(Boolean)
+              .join(" "),
+          }))}
+          suggestions={device.interfaces
+            .filter((entry) => entry.addresses.length > 0)
             .slice(0, 1)
-            .map((host) => ({ type: "ping" as const, host }))}
+            .map((entry) => ({
+              type: "ping" as const,
+              host: { interfaceId: entry.id, use: "address" as const },
+            }))}
         />
       )}
 
