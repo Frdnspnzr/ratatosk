@@ -64,8 +64,8 @@ export function AccountPage() {
   const remaining = security.data?.backupCodesRemaining ?? 0;
 
   return (
-    <Stack gap="lg" maw={640}>
-      <Title order={2}>Account & security</Title>
+    <Stack gap="lg" maw={760}>
+      <Title order={1}>Account & security</Title>
       {me.data && (
         <Text c="dimmed">
           Signed in as {me.data.user.name} ({me.data.user.email})
@@ -76,19 +76,19 @@ export function AccountPage() {
 
       <SessionsCard />
 
-      <Paper withBorder p="lg" radius="md">
+      <Paper withBorder p="lg">
         <Stack gap="md">
           <Group justify="space-between" wrap="nowrap">
             <Title order={3}>Two-factor authentication</Title>
             {security.data && (
-              <Badge color={enabled ? "teal" : "gray"}>{enabled ? "Active" : "Not active"}</Badge>
+              <Badge color={enabled ? "ok" : "gray"}>{enabled ? "Active" : "Not active"}</Badge>
             )}
           </Group>
 
           {security.isPending ? (
             <Loader size="sm" />
           ) : security.isError ? (
-            <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+            <Alert color="down" icon={<IconAlertTriangle size={16} />}>
               That did not work. Please try again.
             </Alert>
           ) : view.kind === "idle" ? (
@@ -105,7 +105,7 @@ export function AccountPage() {
                       : `${remaining} backup codes left.`}
                   </Text>
                   {remaining <= LOW_BACKUP_CODES && (
-                    <Alert color="orange" icon={<IconAlertTriangle size={16} />}>
+                    <Alert color="warning" icon={<IconAlertTriangle size={16} />}>
                       Only a few backup codes are left. Generate new ones.
                     </Alert>
                   )}
@@ -118,7 +118,7 @@ export function AccountPage() {
                     </Button>
                     <Button
                       variant="light"
-                      color="red"
+                      color="down"
                       onClick={() => setView({ kind: "password", purpose: "disable" })}
                     >
                       Disable
@@ -194,7 +194,7 @@ export function ChangePassword() {
     },
   });
   return (
-    <Paper withBorder p="lg" radius="md">
+    <Paper withBorder p="lg">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -232,12 +232,12 @@ export function ChangePassword() {
             onChange={(e) => setRepeat(e.currentTarget.value)}
           />
           {change.isError && (
-            <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+            <Alert color="down" icon={<IconAlertTriangle size={16} />}>
               {change.error.message}
             </Alert>
           )}
           {change.isSuccess && (
-            <Alert color="teal" icon={<IconCheck size={16} />}>
+            <Alert color="ok" icon={<IconCheck size={16} />}>
               The password was changed. All other devices are signed out.
             </Alert>
           )}
@@ -286,7 +286,7 @@ export function PasswordPrompt({
           onChange={(e) => setPassword(e.currentTarget.value)}
         />
         {submit.isError && (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             {submit.error.message}
           </Alert>
         )}
@@ -392,7 +392,7 @@ export function ScanStep({
           />
         </Stack>
         {confirm.isError && (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             {confirm.error.message}
           </Alert>
         )}

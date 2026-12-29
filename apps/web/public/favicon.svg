@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Ratatosk</title>
-  <!-- Placeholder icon of the template: replace it with the app's own (docs/template.md). -->
-  <rect width="64" height="64" rx="14" fill="#12b886"/>
-  <rect x="14" y="14" width="16" height="16" rx="4" fill="#ffffff"/>
-  <rect x="34" y="14" width="16" height="16" rx="4" fill="#ffffff" fill-opacity="0.6"/>
-  <rect x="14" y="34" width="16" height="16" rx="4" fill="#ffffff" fill-opacity="0.6"/>
-  <rect x="34" y="34" width="16" height="16" rx="4" fill="#ffffff" fill-opacity="0.3"/>
+  <!-- A squirrel: curled tail, body, head with an ear. Drawn for Ratatosk. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a594fb"/>
+      <stop offset="1" stop-color="#6a54d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#g)"/>
+  <path d="M27 51C15 49 10 39 11.500 28.500C13 18 21 12 28.500 14.500C35 16.700 36 24.500 31 27.200C27.500 29 24 26.500 25 23.500" fill="none" stroke="#fff" stroke-width="6.500" stroke-linecap="round"/>
+  <path d="M27 54C27 43 31 36 38 33.500L38.500 25.500L43.500 29.500C49 30.500 53 34 54 38.500C52 41.500 48.500 42.500 45.500 42.500C47 47 46.500 51 44.500 54Z" fill="#fff"/>
+  <circle cx="45.500" cy="35.500" r="1.900" fill="#4a3a92"/>
 </svg>

@@ -1,9 +1,9 @@
 import {
   Alert,
   Badge,
+  Box,
   Button,
   Checkbox,
-  Container,
   Group,
   List,
   Loader,
@@ -113,16 +113,16 @@ export function UsersPage() {
   const error = setDisabled.error ?? remove.error;
 
   return (
-    <Container size="lg" py="md">
+    <Box>
       <Stack gap="lg">
-        <Title order={2}>Users</Title>
+        <Title order={1}>Users</Title>
         <Text c="dimmed">
           All accounts of this installation. A disabled account can't sign in and is signed out at
           once; its data is kept and you can enable it again.
         </Text>
 
         {error && !dialog && (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             {error.message}
           </Alert>
         )}
@@ -130,7 +130,7 @@ export function UsersPage() {
         {users.isPending ? (
           <Loader size="sm" />
         ) : users.isError ? (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             The users could not be loaded.
           </Alert>
         ) : (
@@ -172,7 +172,7 @@ export function UsersPage() {
                         </Text>
                       </Table.Td>
                       <Table.Td>
-                        <Badge color={user.twoFactorEnabled ? "teal" : "gray"} variant="light">
+                        <Badge color={user.twoFactorEnabled ? "ok" : "gray"} variant="light">
                           {user.twoFactorEnabled ? "on" : "off"}
                         </Badge>
                       </Table.Td>
@@ -199,7 +199,7 @@ export function UsersPage() {
                         )}
                       </Table.Td>
                       <Table.Td>
-                        <Badge color={user.disabledAt ? "red" : "teal"} variant="light">
+                        <Badge color={user.disabledAt ? "down" : "ok"} variant="light">
                           {user.disabledAt ? "Disabled" : "Active"}
                         </Badge>
                       </Table.Td>
@@ -232,7 +232,7 @@ export function UsersPage() {
                             <Button
                               size="xs"
                               variant="light"
-                              color="red"
+                              color="down"
                               onClick={() => {
                                 remove.reset();
                                 setDialog({ kind: "delete", user });
@@ -266,7 +266,7 @@ export function UsersPage() {
                 Cancel
               </Button>
               <Button
-                color="red"
+                color="down"
                 loading={setDisabled.isPending}
                 onClick={() => setDisabled.mutate({ id: dialog.user.id, disabled: true })}
               >
@@ -288,13 +288,13 @@ export function UsersPage() {
           }
         />
       )}
-    </Container>
+    </Box>
   );
 }
 
 function Failure({ message }: { message: string }) {
   return (
-    <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+    <Alert color="down" icon={<IconAlertTriangle size={16} />}>
       {message}
     </Alert>
   );
@@ -347,7 +347,7 @@ function DeleteDialog({
             </Text>
             {alone.length > 0 && (
               <>
-                <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+                <Alert color="down" icon={<IconAlertTriangle size={16} />}>
                   {user.name} is the only member of these workspaces. They are deleted irrevocably
                   together with the account:
                 </Alert>
@@ -367,7 +367,7 @@ function DeleteDialog({
             Cancel
           </Button>
           <Button
-            color="red"
+            color="down"
             disabled={blocked || (alone.length > 0 && !confirmed)}
             loading={pending}
             onClick={() => onDelete(alone.length > 0)}
