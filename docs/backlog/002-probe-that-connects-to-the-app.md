@@ -3,7 +3,7 @@
 id: RTK-2
 title: Probe that connects to the app
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Ops, Monitoring]
 milestone: "0.1"

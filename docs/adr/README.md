@@ -40,4 +40,5 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0102](0102-devices-forms-and-roles.md)      | A device has one form and many roles; hardware is separate | Accepted |
 | [0103](0103-integrations.md)                 | Integrations are the backbone of everything automatic      | Accepted |
 | [0104](0104-status-model.md)                 | Status: own checks first, then causes and what they affect | Accepted |
+| [0105](0105-probe.md)                        | A probe in the host's network, connecting to the app       | Accepted |
 | [0106](0106-backlog-in-the-repository.md)    | The backlog lives in the repository, for now               | Accepted |

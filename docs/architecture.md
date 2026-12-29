@@ -19,6 +19,10 @@ from the admin page ([ADR 0009](adr/0009-updates-via-updater-sidecar.md)). Image
 and the updater refuses and never runs one that isn't
 ([ADR 0025](adr/0025-signed-images-and-verified-updates.md)).
 
+A second companion, the **probe**, is the same image again: it runs in the host's network, reports to
+the app and does there what the app can't do from its own network
+([ADR 0105](adr/0105-probe.md)). It is optional.
+
 One image, one app process: it serves the web app and the JSON API. PostgreSQL is the only other
 service ([ADR 0003](adr/0003-postgresql.md)).
 
@@ -54,6 +58,7 @@ apps/
       auth/          better-auth setup (sign-up rules), session/role middleware, invitations,
                      sessions.ts (lifetime, own sessions), user-admin.ts (disable/delete users)
       workspaces/    /api/workspaces: workspaces, members, invitations
+      probes/        where probes report, and /api/workspaces/:id/probes
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner
@@ -68,6 +73,10 @@ apps/
       docker.ts      Docker and Compose commands, project discovery via Compose labels
       verify.ts      signature policy and the cosign verifier (also run by CI after signing)
       server.ts      internal HTTP API, bearer token derived from APP_SECRET
+  probe/             runs in the host's network and reports to the app, no dependencies
+    src/
+      probe.ts       the connection to the app
+      interfaces.ts  which of the host's networks are reported
   web/               React SPA (Vite, TanStack Router + Query, Mantine) — ADR 0008
 packages/
   core/              pure domain logic shared by server and web (no I/O)
@@ -84,6 +93,7 @@ docs/                you are here
   (`Updater.#verifySignature`); the verifier is injected and faked in tests.
 - The server only talks to the updater over HTTP (`system/updater-client.ts`) and imports its
   types and token derivation; it never touches Docker.
+- The probe only talks to the app's `/api/probe/*` and imports nothing but types from `packages/core`.
 - Integrations (`integrations/*`, one directory per external service) take an injected `fetch`
   and know nothing about the database; routes or jobs orchestrate them.
 
@@ -151,8 +161,8 @@ See [ADR 0007](adr/0007-authentication-with-better-auth.md):
   Anything new that must accept cross-origin or non-JSON requests (an upload, a webhook) needs an
   explicit, reasoned exception in that middleware.
 - **Request bodies and response headers** (`createApp` in `app.ts`): every body under `/api/*` is
-  bounded before anything parses it (1 MiB; 64 KiB for the public `/api/auth/*` and
-  `/api/invitations/*`), answered with `413 payload_too_large`. A route that needs more (an
+  bounded before anything parses it (1 MiB; 64 KiB for the public `/api/auth/*`,
+  `/api/invitations/*` and `/api/probe/*`), answered with `413 payload_too_large`. A route that needs more (an
   upload) registers its own larger limit before the general one. Every response, API and static
   web app, carries `secureHeaders`: a CSP with `default-src 'self'` and `frame-ancestors 'none'`,
   `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` and a Permissions-Policy
@@ -160,7 +170,7 @@ See [ADR 0007](adr/0007-authentication-with-better-auth.md):
   widens exactly that entry. `/api/health` tells anonymous callers only the status; the version
   is on the owner's System page.
 - **Every `/api/*` route needs a session**, except `/api/health`, `/api/auth/*`, `/api/setup` (is
-  first-run setup pending?) and the public half of the invitation flow
+  first-run setup pending?), `/api/probe/*` (needs `PROBE_TOKEN`) and the public half of the invitation flow
   (`/api/invitations/:token`, `…/sign-up`). `/api/admin/*` additionally needs the **instance
   owner**.
 - **Outgoing requests to user-supplied URLs** (integrations, checks) reach the local network on

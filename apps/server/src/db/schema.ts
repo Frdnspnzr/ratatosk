@@ -3,11 +3,13 @@
  * - Everything a user can see belongs to exactly one workspace.
  * - Platform tables (users, auth, workspaces, invitations) come first, domain tables after them.
  */
+import type { ProbeInterface } from "@ratatosk/core";
 import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -218,4 +220,24 @@ export const invitations = pgTable(
 
 // --- Domain ------------------------------------------------------------------
 //
-// The app's own tables go here; each one belongs to a workspace (`workspaceId`, cascade).
+// The app's own tables; each one belongs to a workspace (`workspaceId`, cascade).
+
+/** A probe that has reported (ADR 0105). Known by its name: it keeps no state of its own. */
+export const probes = pgTable(
+  "probes",
+  {
+    id: id(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    version: text().notNull(),
+    /** The networks it is in, as of the last report. */
+    interfaces: jsonb().$type<ProbeInterface[]>().notNull(),
+    /** Start of the current connection, or of the last one. */
+    connectedSince: timestamp({ withTimezone: true }).notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex().on(t.workspaceId, t.name)],
+);

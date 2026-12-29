@@ -15,6 +15,11 @@ const schema = z.object({
   APP_VERSION: z.string().default("dev"),
   /** Internal URL of the updater sidecar; enables updates from the admin page. */
   UPDATER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  /** What probes authenticate with (ADR 0105); without it the app accepts none. */
+  PROBE_TOKEN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32, "PROBE_TOKEN must be at least 32 characters").optional(),
+  ),
   /**
    * Reverse proxies (IPs/CIDRs, comma-separated) whose `X-Forwarded-For` is believed. Without
    * them the socket address is the client IP (lib/client-ip.ts).

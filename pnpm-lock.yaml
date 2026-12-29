@@ -179,6 +179,12 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sugarss@5.0.2(postcss@8.5.33))(tsx@4.23.15))
 
+  apps/probe:
+    devDependencies:
+      '@ratatosk/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   apps/server:
     dependencies:
       '@hono/node-server':

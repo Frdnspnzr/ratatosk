@@ -7,6 +7,7 @@ FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6
 RUN npm install --global corepack && corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/probe/package.json apps/probe/
 COPY apps/server/package.json apps/server/
 COPY apps/updater/package.json apps/updater/
 COPY apps/web/package.json apps/web/
@@ -47,6 +48,7 @@ COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
 COPY packages/core packages/core
 COPY apps/updater apps/updater
+COPY apps/probe apps/probe
 COPY apps/server apps/server
 COPY --from=web /app/apps/web/dist apps/web/dist
 
