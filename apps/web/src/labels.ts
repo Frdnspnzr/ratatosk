@@ -38,3 +38,14 @@ export const METHOD_LABELS = { static: "Static", dhcp: "DHCP" } as const;
 /** `LABELS` as the data of a Mantine select. */
 export const options = <T extends string>(labels: Record<T, string>) =>
   (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
+
+export const STATUS_LABELS = {
+  ok: "OK",
+  warning: "Warning",
+  down: "Down",
+  affected: "Affected",
+  unknown: "Unknown",
+  paused: "Paused",
+} as const;
+
+export const CHECK_TYPE_LABELS = { ping: "Ping", tcp: "TCP port", http: "HTTP(S)" } as const;

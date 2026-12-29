@@ -26,6 +26,8 @@ import { useEffect } from "react";
 import { queryClient } from "./query-client.ts";
 import { AccountPage } from "./routes/account.tsx";
 import { LoginPage, SetupPage } from "./routes/auth.tsx";
+import { ClustersPage } from "./routes/clusters.tsx";
+import { DashboardPage } from "./routes/dashboard.tsx";
 import { DevicePage } from "./routes/device.tsx";
 import { DevicesPage } from "./routes/devices.tsx";
 import { DiscoveryPage } from "./routes/discovery.tsx";
@@ -35,11 +37,12 @@ import { LocationsPage } from "./routes/locations.tsx";
 import { MembersPage } from "./routes/members.tsx";
 import { NetworkPage, NetworksPage } from "./routes/networks.tsx";
 import { PlannedPage } from "./routes/planned.tsx";
+import { ServicePage, ServicesPage } from "./routes/services.tsx";
 import { SystemPage } from "./routes/system.tsx";
 import { UsersPage } from "./routes/users.tsx";
 import { WorkspaceSettingsPage, WorkspacesPage } from "./routes/workspaces.tsx";
 import { openSearch, Search } from "./search.tsx";
-import { DASHBOARD, findSection } from "./sections.ts";
+import { findSection } from "./sections.ts";
 import { meQuery, safeRedirect, setupQuery } from "./session.ts";
 import { Brand, Sidebar } from "./sidebar.tsx";
 
@@ -237,7 +240,7 @@ const workspaceRoute = createRoute({
 const workspaceOverviewRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/",
-  component: () => <PlannedPage section={DASHBOARD} />,
+  component: DashboardPage,
 });
 const workspaceSettingsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -290,6 +293,22 @@ const discoveryRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/discovery",
   component: DiscoveryPage,
+});
+
+const clustersRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/clusters",
+  component: ClustersPage,
+});
+const servicesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/services",
+  component: ServicesPage,
+});
+const serviceRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/services/$serviceId",
+  component: ServicePage,
 });
 
 /** Areas that aren't built yet (sections.ts). A finished area gets its own route, which wins. */
@@ -350,6 +369,9 @@ export const router = createRouter({
         hardwareItemRoute,
         locationsRoute,
         discoveryRoute,
+        clustersRoute,
+        servicesRoute,
+        serviceRoute,
         plannedRoute,
       ]),
       accountSettingsRoute,

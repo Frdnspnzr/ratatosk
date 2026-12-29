@@ -2,8 +2,10 @@
  * The probe's side of the connection (ADR 0105): it reports to the app and does what the answer
  * says. The app never connects to the probe, so it opens no port.
  */
-import type { ProbeReport, ScanJob } from "@ratatosk/core";
+import type { CheckResult, ProbeCheck, ProbeReport, ScanJob } from "@ratatosk/core";
+import type { Answer } from "./checks.ts";
 import type { FoundHost } from "./scan.ts";
+import { Schedule } from "./schedule.ts";
 
 export interface ProbeOptions {
   /** Where the app answers, e.g. http://127.0.0.1:3000. */
@@ -15,6 +17,8 @@ export interface ProbeOptions {
   log: (message: string) => void;
   /** Scans the ranges; without it the probe says it can't. */
   scan?: (ranges: string[]) => Promise<FoundHost[]>;
+  /** Runs one check; without it the probe says it can't. */
+  check?: (check: ProbeCheck) => Promise<Answer>;
 }
 
 /** Until the app says otherwise, and after a failure. */
@@ -26,6 +30,7 @@ export class Probe {
   readonly #base: string;
   readonly #url: string;
   #scanning: Promise<void> | undefined;
+  readonly #schedule: Schedule | undefined;
   /** The last logged state, so an outage is one line and not one per attempt. */
   #state = "";
 
@@ -33,21 +38,33 @@ export class Probe {
     this.#options = options;
     this.#base = `${options.appUrl.replace(/\/+$/, "")}/api/probe`;
     this.#url = `${this.#base}/report`;
+    const { check } = options;
+    this.#schedule =
+      check && new Schedule({ run: check, send: (results) => this.#sendResults(results) });
   }
 
   /** Reports once; never throws. Returns the seconds until the next report. */
   async report(): Promise<number> {
     const { report, scan } = this.#options;
     try {
-      const res = await this.#post(this.#url, { ...report(), canScan: !!scan });
+      const res = await this.#post(this.#url, {
+        ...report(),
+        canScan: !!scan,
+        canCheck: !!this.#schedule,
+      });
       if (!res.ok) {
         await res.body?.cancel();
         this.#log(explain(res.status, this.#url));
         return DEFAULT_INTERVAL_SECONDS;
       }
-      const answer = (await res.json()) as { nextReportSeconds?: unknown; scan?: ScanJob };
+      const answer = (await res.json()) as {
+        nextReportSeconds?: unknown;
+        scan?: ScanJob;
+        checks?: ProbeCheck[];
+      };
       const { nextReportSeconds } = answer;
       this.#log(`Connected to ${this.#options.appUrl}`);
+      if (answer.checks) this.#schedule?.tick(answer.checks);
       // In the background: reports go on while it runs.
       if (answer.scan && !this.#scanning) {
         this.#scanning = this.#scan(answer.scan).finally(() => {
@@ -63,9 +80,22 @@ export class Probe {
     }
   }
 
-  /** Resolves once no scan is running. */
+  /** Resolves once no scan and no check is running. */
   async idle(): Promise<void> {
     await this.#scanning;
+    await this.#schedule?.idle();
+  }
+
+  async #sendResults(results: CheckResult[]) {
+    try {
+      const res = await this.#post(`${this.#base}/results`, { results });
+      await res.body?.cancel();
+      if (!res.ok) {
+        this.#options.log(`The app didn't take the check results (status ${res.status})`);
+      }
+    } catch (error) {
+      this.#options.log(`Couldn't send the check results: ${reason(error)}`);
+    }
   }
 
   #post(url: string, body: unknown) {

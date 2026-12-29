@@ -54,6 +54,10 @@ docker compose up --detach --wait
 api GET /health | jq -e '. == {status:"ok"}' > /dev/null
 echo "✓ v1 is running"
 
+# Ping checks work in the probe's container as compose.yaml confines it (ADR 0108).
+docker compose run --rm --no-deps -T probe ping -c 1 127.0.0.1 > /dev/null
+echo "✓ the probe can ping without privileges"
+
 # A fresh installation is open for exactly one sign-up: the owner's.
 curl -fsS localhost:3000/api/setup | jq -e '.needed == true' > /dev/null
 [ "$(status_of localhost:3000/api/admin/system)" = 401 ]

@@ -19,6 +19,9 @@ export type Interface = Device["interfaces"][number];
 export type Network = Inventory["networks"][number];
 export type Hardware = Inventory["hardware"][number];
 export type Location = Inventory["locations"][number];
+export type Cluster = Inventory["clusters"][number];
+export type Service = Inventory["services"][number];
+export type Check = Inventory["checks"][number];
 export type { DeviceForm, DeviceRole };
 
 export const inventoryQuery = (workspaceId: string) =>
@@ -29,11 +32,40 @@ export const inventoryQuery = (workspaceId: string) =>
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
+    // Check results arrive on their own.
+    refetchInterval: 15_000,
   });
 
 export function useWorkspaceId(): string {
   return (useParams({ strict: false }) as { workspaceId: string }).workspaceId;
 }
+
+/** Only owners set up checks. */
+export function useIsOwner(): boolean {
+  const workspaceId = useWorkspaceId();
+  const me = useQuery(meQuery);
+  return me.data?.workspaces.find((w) => w.id === workspaceId)?.role === "owner";
+}
+
+const statusEndpoint = api.workspaces[":workspaceId"].status.$get;
+export type StatusReport = InferResponseType<typeof statusEndpoint, 200>;
+
+export function useStatus() {
+  const workspaceId = useWorkspaceId();
+  return useQuery({
+    queryKey: ["workspace", workspaceId, "status"],
+    queryFn: async () => {
+      const res = await statusEndpoint({ param: { workspaceId } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+    refetchInterval: 10_000,
+  });
+}
+
+/** What runs inside: services by host or by the service they run in. */
+export const servicesIn = (inventory: Inventory, id: string) =>
+  inventory.services.filter((s) => s.hostId === id || s.parentId === id);
 
 /** Whether the signed-in user may change things here (the API enforces it as well). */
 export function useCanEdit(): boolean {

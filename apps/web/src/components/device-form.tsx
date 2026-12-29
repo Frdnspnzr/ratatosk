@@ -45,6 +45,17 @@ export function DeviceModal({
     device ? device.locationId : mainLocationId(inventory),
   );
   const [notes, setNotes] = useState(device?.notes ?? "");
+  // One select for both kinds of place: "d:<server>" or "c:<cluster>".
+  const [runsOn, setRunsOn] = useState(
+    device?.runsOnDeviceId
+      ? `d:${device.runsOnDeviceId}`
+      : device?.runsOnClusterId
+        ? `c:${device.runsOnClusterId}`
+        : null,
+  );
+  const [currentNodeId, setCurrentNodeId] = useState(device?.currentNodeId ?? null);
+  const clusterId = runsOn?.startsWith("c:") ? runsOn.slice(2) : null;
+  const nodes = inventory.devices.filter((d) => clusterId && d.nodeOfId === clusterId);
   const [choice, setChoice] = useState<HardwareChoice>(device?.hardwareId ? "existing" : "none");
   const [hardwareId, setHardwareId] = useState(device?.hardwareId ?? null);
   const [bought, setBought] = useState(hardwareDraft());
@@ -56,6 +67,9 @@ export function DeviceModal({
       roles,
       locationId,
       notes,
+      runsOnDeviceId: runsOn?.startsWith("d:") ? runsOn.slice(2) : null,
+      runsOnClusterId: clusterId,
+      currentNodeId: nodes.some((n) => n.id === currentNodeId) ? currentNodeId : null,
       hardwareId: choice === "existing" ? hardwareId : null,
     };
     if (device) {
@@ -105,6 +119,36 @@ export function DeviceModal({
           onChange={(value) => setForm(value as DeviceForm)}
         />
       </Input.Wrapper>
+      {form === "virtual" && (
+        <Select
+          label="Runs on"
+          clearable
+          data={[
+            {
+              group: "Clusters",
+              items: inventory.clusters.map((c) => ({ value: `c:${c.id}`, label: c.name })),
+            },
+            {
+              group: "Servers",
+              items: inventory.devices
+                .filter((d) => d.roles.includes("server") && d.id !== device?.id)
+                .map((d) => ({ value: `d:${d.id}`, label: d.name })),
+            },
+          ]}
+          value={runsOn}
+          onChange={setRunsOn}
+        />
+      )}
+      {form === "virtual" && clusterId && (
+        <Select
+          label="Current node"
+          description="For information, if you know it"
+          clearable
+          data={nodes.map((n) => ({ value: n.id, label: n.name }))}
+          value={currentNodeId}
+          onChange={setCurrentNodeId}
+        />
+      )}
       <MultiSelect
         label="Roles"
         data={options(DEVICE_ROLE_LABELS)}

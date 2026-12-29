@@ -43,3 +43,4 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0105](0105-probe.md)                              | A probe in the host's network, connecting to the app       | Accepted |
 | [0106](0106-backlog-in-the-repository.md)          | The backlog lives in the repository, for now               | Accepted |
 | [0107](0107-scanning-by-arp-without-privileges.md) | Scanning by ARP, without privileges                        | Accepted |
+| [0108](0108-checks-run-by-the-probe.md)            | Checks are run by the probe                                | Accepted |

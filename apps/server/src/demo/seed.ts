@@ -3,11 +3,14 @@
  * so the data obeys the same rules as data a person enters. Only what the API cannot do (e.g.
  * state an import or a background job would leave) is written directly through `db`.
  */
-import { INTERNET_NETWORK_NAME, SINGLE_PERSON_MODE } from "@ratatosk/core";
+import { FAILURES_UNTIL_DOWN, INTERNET_NETWORK_NAME, SINGLE_PERSON_MODE } from "@ratatosk/core";
+import { eq } from "drizzle-orm";
+import { recordResults } from "../checks/probe.ts";
 import type { Database } from "../db/client.ts";
-import { probes, scans } from "../db/schema.ts";
+import { checks, probes, scans } from "../db/schema.ts";
 import { recordScan } from "../discovery/scans.ts";
-import type { DemoDataset, DemoWorkspace } from "./dataset.ts";
+import { refreshStatuses } from "../monitoring/status.ts";
+import { type DemoDataset, type DemoWorkspace, demoAnswer } from "./dataset.ts";
 
 /** What the seed needs from a client: requests to `/api/…` with a session. */
 export interface ApiClient {
@@ -103,12 +106,14 @@ export async function seedDemo({
     await call(owner, "PATCH", `/workspaces/${own.id}`, { name: dataset.main.name });
     await seedWorkspace({ client: owner, id: own.id, workspace: dataset.main, log });
     await seedScan({ db, client: owner, id: own.id, dataset });
+    await seedResults({ db, id: own.id, dataset });
     return { workspaces: 1 };
   }
 
   const main = await createWorkspace(owner, dataset.main);
   await seedWorkspace({ client: owner, id: main.id, workspace: dataset.main, log });
   await seedScan({ db, client: owner, id: main.id, dataset });
+  await seedResults({ db, id: main.id, dataset });
   const second = await createWorkspace(owner, dataset.second);
   await seedWorkspace({ client: owner, id: second.id, workspace: dataset.second, log });
 
@@ -160,9 +165,29 @@ async function seedWorkspace({
     const body = { ...item, locationId: locations.get(location) };
     hardware.set(key, await create("hardware", body));
   }
-  for (const { interfaces, location, hardware: key, ...device } of workspace.devices) {
+  const devices = new Map<string, string>();
+  const clusters = new Map<string, string>();
+  // Virtual devices last: their cluster needs its nodes first.
+  const virtualLast = [...workspace.devices].sort(
+    (a, b) => Number(a.form === "virtual") - Number(b.form === "virtual"),
+  );
+  for (const {
+    interfaces,
+    location,
+    hardware: key,
+    cluster,
+    currentNode,
+    ...device
+  } of virtualLast) {
+    const wanted = workspace.clusters.find((c) => c.name === cluster);
+    if (wanted && !clusters.has(wanted.name)) {
+      const nodeIds = wanted.nodes.map((node) => devices.get(node));
+      clusters.set(wanted.name, await create("clusters", { name: wanted.name, nodeIds }));
+    }
     const deviceId = await create("devices", {
       ...device,
+      runsOnClusterId: cluster ? clusters.get(cluster) : null,
+      currentNodeId: currentNode ? devices.get(currentNode) : null,
       locationId: locations.get(location),
       hardwareId: key ? hardware.get(key) : null,
     });
@@ -173,7 +198,48 @@ async function seedWorkspace({
         addresses: addresses.map(([address, method]) => ({ address, method })),
       });
     }
+    devices.set(device.name, deviceId);
   }
+  const services = new Map<string, string>();
+  for (const { name, host, parent, managedBy, urls = [] } of workspace.services) {
+    const body = {
+      name,
+      hostId: host ? devices.get(host) : null,
+      parentId: parent ? services.get(parent) : null,
+      managedById: managedBy ? services.get(managedBy) : null,
+      urls,
+    };
+    services.set(name, await create("services", body));
+  }
+  for (const { device, service, config } of workspace.checks) {
+    await create("checks", {
+      deviceId: device ? devices.get(device) : null,
+      serviceId: service ? services.get(service) : null,
+      config,
+    });
+  }
+}
+
+/** Results as the probe would have sent them, often enough that a failure counts as down. */
+async function seedResults({
+  db,
+  id,
+  dataset,
+}: {
+  db: Database;
+  id: string;
+  dataset: DemoDataset;
+}) {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    const rows = await tx.select().from(checks).where(eq(checks.workspaceId, id));
+    const results = rows.flatMap((row) => {
+      const answer = demoAnswer(dataset, row.config);
+      return answer ? [{ id: row.id, ...answer }] : [];
+    });
+    for (let i = 0; i < FAILURES_UNTIL_DOWN; i++) await recordResults(tx, id, results, now);
+  });
+  await refreshStatuses(db, id, now);
 }
 
 /** A finished scan: the probe's side of it has no session, so it is written directly. */
@@ -197,6 +263,7 @@ async function seedScan({
         workspaceId: id,
         version: "demo",
         canScan: true,
+        canCheck: true,
         connectedSince: now,
         lastSeenAt: now,
       })

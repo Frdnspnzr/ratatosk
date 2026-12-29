@@ -83,6 +83,12 @@ describe("seedDemo", () => {
     expect(router?.roles).toEqual(["router", "internet_gateway", "switch", "access_point"]);
     expect(router?.interfaces.some((i) => i.gateway)).toBe(true);
 
+    const { things } = (await (await owner.get(`${base}/status`)).json()) as {
+      things: Record<string, { status: string | null }>;
+    };
+    const statuses = Object.values(things).map((t) => t.status);
+    for (const status of ["ok", "warning", "down", "affected"]) expect(statuses).toContain(status);
+
     const { hosts } = (await (await owner.get(`${base}/discovery`)).json()) as {
       hosts: { deviceId: string | null; ignored: boolean }[];
     };

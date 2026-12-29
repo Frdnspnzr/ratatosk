@@ -4,8 +4,11 @@ import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
+import { ChecksCard } from "../components/checks.tsx";
 import { DeviceModal } from "../components/device-form.tsx";
 import { InterfaceModal } from "../components/interface-form.tsx";
+import { ServiceModal, ServiceTree } from "../components/services.tsx";
+import { PauseButton, ThingStatusLine } from "../components/status.tsx";
 import {
   DeleteButton,
   Empty,
@@ -17,6 +20,7 @@ import {
 } from "../components/ui.tsx";
 import {
   type Device,
+  deviceAddresses,
   hardwareName,
   type Interface,
   type Inventory,
@@ -35,7 +39,8 @@ export function DevicePage() {
       {(inventory) => {
         const device = inventory.devices.find((d) => d.id === deviceId);
         return device ? (
-          <Details inventory={inventory} device={device} />
+          // Keyed, so dialogs don't move along to another device.
+          <Details key={device.id} inventory={inventory} device={device} />
         ) : (
           <Empty>There is no such device.</Empty>
         );
@@ -67,6 +72,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
       <PageHeader title={device.name}>
         {canEdit && (
           <>
+            <PauseButton kind="device" thing={device} />
             <Button size="xs" variant="light" onClick={() => setEditing(true)}>
               Edit
             </Button>
@@ -85,6 +91,8 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
         </Text>
         <RolePills roles={device.roles} />
       </Group>
+      <ThingStatusLine id={device.id} />
+      <Placement inventory={inventory} device={device} />
 
       <Card withBorder padding="lg">
         <Stack gap="md">
@@ -111,6 +119,16 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
           ))}
         </Stack>
       </Card>
+
+      {!(device.roles.length === 1 && device.roles[0] === "client") && (
+        <ChecksCard
+          target={{ deviceId: device.id, serviceId: null }}
+          checks={inventory.checks}
+          suggestions={deviceAddresses(device)
+            .slice(0, 1)
+            .map((host) => ({ type: "ping" as const, host }))}
+        />
+      )}
 
       {device.roles.map((role) => (
         <Card key={role} withBorder padding="lg">
@@ -160,7 +178,6 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
 }
 
 const ROLE_TEXT = {
-  server: "Services that run here will be listed from version 0.3.",
   client: "A device that is only a client is not monitored.",
   switch: "What is plugged in will be listed from version 0.5.",
   access_point: "Wi-Fi networks it broadcasts will be listed from version 0.5.",
@@ -176,6 +193,7 @@ function RoleSection({
   device: Device;
   role: Device["roles"][number];
 }) {
+  if (role === "server") return <ServerSection inventory={inventory} device={device} />;
   if (role !== "router" && role !== "internet_gateway") {
     return (
       <Text size="sm" c="dimmed">
@@ -192,6 +210,96 @@ function RoleSection({
         ? `Gateway of ${networks.map((n) => n.name).join(", ")}.`
         : "Not marked as the gateway of a network. Edit an interface to do that."}
     </Text>
+  );
+}
+
+function DeviceAnchor({ device }: { device: Device }) {
+  const workspaceId = useWorkspaceId();
+  return (
+    <Anchor
+      size="sm"
+      renderRoot={(props) => (
+        <Link
+          to="/workspaces/$workspaceId/devices/$deviceId"
+          params={{ workspaceId, deviceId: device.id }}
+          {...props}
+        />
+      )}
+    >
+      {device.name}
+    </Anchor>
+  );
+}
+
+/** What a device is part of: the cluster it is a node of, or where it runs. */
+function Placement({ inventory, device }: { inventory: Inventory; device: Device }) {
+  const cluster = inventory.clusters.find(
+    (c) => c.id === (device.runsOnClusterId ?? device.nodeOfId),
+  );
+  const host = inventory.devices.find((d) => d.id === device.runsOnDeviceId);
+  const node = inventory.devices.find((d) => d.id === device.currentNodeId);
+  if (!cluster && !host) return null;
+  return (
+    <Group gap="xs">
+      <Text size="sm" c="dimmed">
+        {device.runsOnClusterId || host ? "Runs on" : "Node of"}
+      </Text>
+      {cluster && <Text size="sm">{cluster.name}</Text>}
+      {host && <DeviceAnchor device={host} />}
+      {node && (
+        <>
+          <Text size="sm" c="dimmed">
+            currently on
+          </Text>
+          <DeviceAnchor device={node} />
+        </>
+      )}
+    </Group>
+  );
+}
+
+function ServerSection({ inventory, device }: { inventory: Inventory; device: Device }) {
+  const canEdit = useCanEdit();
+  const [adding, setAdding] = useState(false);
+  const guests = inventory.devices.filter((d) => d.runsOnDeviceId === device.id);
+  const hasServices = inventory.services.some((s) => s.hostId === device.id);
+  return (
+    <Stack gap="xs" align="flex-start">
+      {guests.length > 0 && (
+        <Group gap="xs">
+          <Text size="sm" c="dimmed">
+            Virtual devices
+          </Text>
+          {guests.map((guest) => (
+            <DeviceAnchor key={guest.id} device={guest} />
+          ))}
+        </Group>
+      )}
+      {hasServices ? (
+        <ServiceTree inventory={inventory} parentId={device.id} />
+      ) : (
+        <Text size="sm" c="dimmed">
+          No services run here yet.
+        </Text>
+      )}
+      {canEdit && (
+        <Button
+          size="xs"
+          variant="light"
+          leftSection={<IconPlus size={14} />}
+          onClick={() => setAdding(true)}
+        >
+          Add service
+        </Button>
+      )}
+      {adding && (
+        <ServiceModal
+          inventory={inventory}
+          initialPlace={`d:${device.id}`}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </Stack>
   );
 }
 

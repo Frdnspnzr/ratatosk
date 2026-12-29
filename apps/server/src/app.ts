@@ -257,6 +257,7 @@ export function createApp(deps: AppDeps) {
     .use("/api/invitations/*", publicLimit)
     .use("/api/probe/report", publicLimit)
     .use("/api/probe/scans/*", scanLimit)
+    .use("/api/probe/results", scanLimit)
     .use("/api/*", generalLimit)
     // Before everything under /api, better-auth's routes included (ADR 0026).
     .use("/api/*", csrfMiddleware({ appUrl: deps.appUrl, log: deps.log }))

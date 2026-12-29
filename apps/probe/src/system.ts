@@ -1,9 +1,15 @@
-/** The parts of a scan that touch the machine (scan.ts): sockets, /proc and the resolver. */
+/** The parts of scans and checks that touch the machine: sockets, processes, /proc, the resolver. */
+import { execFile } from "node:child_process";
 import { createSocket, type Socket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { createConnection } from "node:net";
 import { networkInterfaces } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { TLSSocket } from "node:tls";
+import type { CheckDeps, HttpAnswer } from "./checks.ts";
 import { ptrAnswers, ptrQuery, reverseName } from "./mdns.ts";
 import type { OwnAddress, ScanDeps } from "./scan.ts";
 
@@ -88,3 +94,76 @@ export const systemScanDeps: ScanDeps = {
   },
   mdns,
 };
+
+const CHECK_TIMEOUT_MS = 10_000;
+const PING_TIMEOUT_MS = 5000;
+const MAX_BODY_BYTES = 512 * 1024;
+
+const ping: CheckDeps["ping"] = (host) =>
+  new Promise((resolve, reject) => {
+    execFile("ping", ["-c", "1", host], { timeout: PING_TIMEOUT_MS }, (error, stdout, stderr) => {
+      // A string code means it never ran (no such program).
+      if (error && typeof error.code === "string") reject(error);
+      else
+        resolve({
+          code: error ? ((error.code as number | undefined) ?? null) : 0,
+          output: stderr || (error ? "" : stdout),
+        });
+    });
+  });
+
+const connect: CheckDeps["connect"] = (host, port) =>
+  new Promise((resolve, reject) => {
+    const socket = createConnection({ host, port });
+    const fail = (error: Error) => {
+      socket.destroy();
+      reject(error);
+    };
+    socket.setTimeout(CHECK_TIMEOUT_MS, () => fail(new Error("No answer in time.")));
+    socket.once("error", fail);
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve();
+    });
+  });
+
+const request: CheckDeps["request"] = (url, { ignoreCertificate, body }) =>
+  new Promise<HttpAnswer>((resolve, reject) => {
+    const send = url.toLowerCase().startsWith("https:") ? httpsRequest : httpRequest;
+    const outgoing = send(url, {
+      // A new connection every time, so the certificate is the one served now.
+      agent: false,
+      rejectUnauthorized: !ignoreCertificate,
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+      headers: { "user-agent": "Ratatosk" },
+    });
+    outgoing.on("error", (error) =>
+      reject(error.name === "AbortError" ? new Error("No answer in time.") : error),
+    );
+    outgoing.on("response", (response: IncomingMessage) => {
+      const socket = response.socket as Partial<TLSSocket>;
+      const validTo = socket.getPeerCertificate?.().valid_to;
+      const chunks: Buffer[] = [];
+      let size = 0;
+      const done = () => {
+        resolve({
+          status: response.statusCode ?? 0,
+          location: response.headers.location ?? null,
+          body: Buffer.concat(chunks).toString("utf8"),
+          certificateEnds: validTo ? new Date(validTo) : null,
+        });
+        outgoing.destroy();
+      };
+      if (!body) return done();
+      response.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size >= MAX_BODY_BYTES) done();
+      });
+      response.on("end", done);
+      response.on("error", reject);
+    });
+    outgoing.end();
+  });
+
+export const systemCheckDeps: CheckDeps = { ping, connect, request, now: () => new Date() };

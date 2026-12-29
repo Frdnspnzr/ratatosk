@@ -4,12 +4,14 @@ import { IconPlus } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import { DeviceModal } from "../components/device-form.tsx";
+import { StatusMark } from "../components/status.tsx";
 import { Empty, PageHeader, RolePills, WithInventory } from "../components/ui.tsx";
 import {
   type Device,
   deviceAddresses,
   type Inventory,
   useCanEdit,
+  useStatus,
   useWorkspaceId,
 } from "../inventory.ts";
 import { DEVICE_ROLE_LABELS, FORM_LABELS, options } from "../labels.ts";
@@ -27,12 +29,22 @@ function Devices({ inventory }: { inventory: Inventory }) {
     (device) =>
       (!role || (device.roles as string[]).includes(role)) && (!form || device.form === form),
   );
+  // Nodes and what runs on a cluster are listed below it, where its first member is.
+  const clusterOf = (device: Device) => device.nodeOfId ?? device.runsOnClusterId;
+  const clusters = inventory.clusters.map((cluster) => ({
+    ...cluster,
+    members: shown.filter((device) => clusterOf(device) === cluster.id),
+    locationId:
+      inventory.devices.find((d) => clusterOf(d) === cluster.id && d.locationId)?.locationId ??
+      null,
+  }));
   const groups = [...inventory.locations, { id: null, name: "No location" }]
     .map((location) => ({
       ...location,
-      devices: shown.filter((device) => device.locationId === location.id),
+      clusters: clusters.filter((c) => c.locationId === location.id && c.members.length > 0),
+      devices: shown.filter((device) => device.locationId === location.id && !clusterOf(device)),
     }))
-    .filter((group) => group.devices.length > 0);
+    .filter((group) => group.devices.length + group.clusters.length > 0);
 
   return (
     <>
@@ -88,6 +100,18 @@ function Devices({ inventory }: { inventory: Inventory }) {
                         {group.name}
                       </Table.Th>
                     </Table.Tr>
+                    {group.clusters.map((cluster) => (
+                      <Fragment key={cluster.id}>
+                        <Table.Tr>
+                          <Table.Th colSpan={4} scope="colgroup" fw={600}>
+                            Cluster {cluster.name}
+                          </Table.Th>
+                        </Table.Tr>
+                        {cluster.members.map((device) => (
+                          <Row key={device.id} device={device} indented />
+                        ))}
+                      </Fragment>
+                    ))}
                     {group.devices.map((device) => (
                       <Row key={device.id} device={device} />
                     ))}
@@ -103,23 +127,27 @@ function Devices({ inventory }: { inventory: Inventory }) {
   );
 }
 
-function Row({ device }: { device: Device }) {
+function Row({ device, indented = false }: { device: Device; indented?: boolean }) {
   const workspaceId = useWorkspaceId();
+  const status = useStatus().data?.things[device.id]?.status;
   return (
     <Table.Tr>
-      <Table.Td>
-        <Anchor
-          fw={600}
-          renderRoot={(props) => (
-            <Link
-              to="/workspaces/$workspaceId/devices/$deviceId"
-              params={{ workspaceId, deviceId: device.id }}
-              {...props}
-            />
-          )}
-        >
-          {device.name}
-        </Anchor>
+      <Table.Td {...(indented && { pl: 40 })}>
+        <Group gap={8} wrap="nowrap">
+          {status && <StatusMark status={status} label />}
+          <Anchor
+            fw={600}
+            renderRoot={(props) => (
+              <Link
+                to="/workspaces/$workspaceId/devices/$deviceId"
+                params={{ workspaceId, deviceId: device.id }}
+                {...props}
+              />
+            )}
+          >
+            {device.name}
+          </Anchor>
+        </Group>
       </Table.Td>
       <Table.Td>
         <RolePills roles={device.roles} />

@@ -4,12 +4,20 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, interfaces, networks } from "../db/schema.ts";
+import { devices, interfaces, networks, services } from "../db/schema.ts";
 import { hardwareInput, insertHardware } from "../hardware/input.ts";
 import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
+import { assertNoCycle } from "../lib/graph.ts";
 import { jsonBody } from "../lib/validate.ts";
-import { assertDeviceLinks, assertInterface, deviceInput, interfaceInput } from "./input.ts";
+import {
+  assertDeviceLinks,
+  assertInterface,
+  assertRolesFree,
+  deviceInput,
+  interfaceInput,
+  placementOf,
+} from "./input.ts";
 
 /** A new device may bring the hardware it was bought as, created in the same step. */
 const newDevice = deviceInput.extend({ newHardware: hardwareInput.optional() });
@@ -35,9 +43,10 @@ export function deviceRoutes({
             ? await insertHardware(tx, workspaceId, newHardware)
             : input.hardwareId;
           await assertDeviceLinks(tx, workspaceId, { ...input, hardwareId });
+          const placement = await placementOf(tx, workspaceId, input);
           const [row] = await tx
             .insert(devices)
-            .values({ ...input, hardwareId, workspaceId })
+            .values({ ...input, ...placement, hardwareId, workspaceId })
             .returning({ id: devices.id });
           return (row as { id: string }).id;
         });
@@ -52,14 +61,16 @@ export function deviceRoutes({
         const workspaceId = c.get("workspace").id;
         const input = c.req.valid("json");
         await changeWorkspace(db, workspaceId, async (tx) => {
-          const { id } = await findInWorkspace(
+          const current = await findInWorkspace(
             tx,
             devices,
             workspaceId,
             c.req.param("deviceId"),
             "Device",
           );
+          const { id } = current;
           await assertDeviceLinks(tx, workspaceId, input, id);
+          await assertRolesFree(tx, current, input.roles);
           if (!canBeGateway(input.roles)) {
             const gatewayOf = await tx
               .select({ name: networks.name })
@@ -73,7 +84,12 @@ export function deviceRoutes({
               );
             }
           }
-          await tx.update(devices).set(input).where(eq(devices.id, id));
+          const placement = await placementOf(tx, workspaceId, input);
+          await tx
+            .update(devices)
+            .set({ ...input, ...placement })
+            .where(eq(devices.id, id));
+          await assertNoCycle(tx, workspaceId, [id]);
         });
         return c.body(null, 204);
       },
@@ -88,6 +104,18 @@ export function deviceRoutes({
           c.req.param("deviceId"),
           "Device",
         );
+        const guests = await tx
+          .select({ name: devices.name })
+          .from(devices)
+          .where(eq(devices.runsOnDeviceId, id));
+        const hosted = await tx
+          .select({ name: services.name })
+          .from(services)
+          .where(eq(services.hostId, id));
+        const used = [...guests, ...hosted].map((row) => row.name);
+        if (used.length > 0) {
+          throw conflict("in_use", `${listNames(used)} run on it.`);
+        }
         await tx.delete(devices).where(eq(devices.id, id));
       });
       return c.body(null, 204);

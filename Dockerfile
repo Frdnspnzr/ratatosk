@@ -59,6 +59,8 @@ ENV APP_VERSION=${APP_VERSION}
 # Optional: package.json only makes the COPY succeed when there is no release-info.json.
 COPY package.json release-info.json* /app/release/
 
+# Ping checks: BusyBox's ping needs a raw socket, iputils' one works as an unprivileged user.
+RUN apk add --no-cache iputils-ping
 USER node
 WORKDIR /app/apps/server
 EXPOSE 3000

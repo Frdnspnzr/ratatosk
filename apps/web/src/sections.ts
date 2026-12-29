@@ -34,10 +34,6 @@ export const DASHBOARD: Section = {
   path: "",
   label: "Dashboard",
   icon: IconLayoutDashboard,
-  planned: {
-    text: "Everything from the internet down to your services, one row per layer: what is broken, what it affects, and what changed recently.",
-    milestone: "0.3",
-  },
 };
 
 export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
@@ -53,19 +49,11 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "clusters",
         label: "Clusters",
         icon: IconCpu,
-        planned: {
-          text: "Servers that run virtual devices together, and what runs on them.",
-          milestone: "0.3",
-        },
       },
       {
         path: "services",
         label: "Services",
         icon: IconBox,
-        planned: {
-          text: "What runs on your hosts, and in what: a container in Docker on a virtual machine in a cluster.",
-          milestone: "0.3",
-        },
       },
       {
         path: "storage",

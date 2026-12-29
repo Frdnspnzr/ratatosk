@@ -1,12 +1,26 @@
 /** Loading one row by an id from the client: always within the workspace (ADR 0027). */
 import { and, eq } from "drizzle-orm";
-import type { devices, hardware, interfaces, locations, networks } from "../db/schema.ts";
+import type {
+  clusters,
+  devices,
+  hardware,
+  interfaces,
+  locations,
+  networks,
+  services,
+} from "../db/schema.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { notFound } from "./domain.ts";
 import { isUuid } from "./uuid.ts";
 
 type Table =
-  typeof devices | typeof hardware | typeof interfaces | typeof locations | typeof networks;
+  | typeof clusters
+  | typeof devices
+  | typeof hardware
+  | typeof interfaces
+  | typeof locations
+  | typeof networks
+  | typeof services;
 
 export async function findInWorkspace<T extends Table>(
   tx: Tx,

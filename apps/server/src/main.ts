@@ -12,6 +12,7 @@ import { createBackgroundJobs } from "./jobs.ts";
 import { trustedProxies } from "./lib/client-ip.ts";
 import { appOrigin } from "./lib/csrf.ts";
 import { SecretBox } from "./lib/secret-box.ts";
+import { registerStatusJob } from "./monitoring/job.ts";
 import { UpdaterClient } from "./system/updater-client.ts";
 
 const config = loadConfig();
@@ -47,7 +48,7 @@ const auth = createAuth({
 });
 const secrets = new SecretBox(config.APP_SECRET);
 const jobs = createBackgroundJobs(config, log);
-// Register domain queues here with await jobs.register(area, setup, inProcess).
+await registerStatusJob(jobs, db, log);
 const app = createApp({
   db,
   auth,

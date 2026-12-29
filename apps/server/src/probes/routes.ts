@@ -5,6 +5,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
   isProbeConnected,
+  MAX_CHECKS,
   MAX_SCAN_HOSTS,
   PROBE_REPORT_SECONDS,
   PROBE_TIMEOUT_SECONDS,
@@ -13,12 +14,14 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
+import { checksFor, recordResults } from "../checks/probe.ts";
 import type { Database } from "../db/client.ts";
 import { probes, users, workspaceMembers } from "../db/schema.ts";
 import { expireScans, recordScan, takeScanJob } from "../discovery/scans.ts";
 import { changeWorkspace, refusals } from "../lib/domain.ts";
 import { isUuid } from "../lib/uuid.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { refreshStatuses } from "../monitoring/status.ts";
 import { ensureOwnWorkspace } from "../workspaces/create.ts";
 
 /** More are refused: whoever has the token must not be able to fill the database. */
@@ -40,6 +43,19 @@ const probeReport = z.object({
     )
     .max(64),
   canScan: z.boolean().default(false),
+  canCheck: z.boolean().default(false),
+});
+
+const checkResults = z.object({
+  results: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        outcome: z.enum(["ok", "warning", "failed", "unknown"]),
+        message: z.string().max(500),
+      }),
+    )
+    .max(MAX_CHECKS),
 });
 
 const scanResult = z.object({
@@ -82,7 +98,7 @@ export function probeReportRoutes({
     .post("/report", requireToken, jsonBody(probeReport), async (c) => {
       const workspaceId = await installationWorkspace(db, singlePerson);
       if (!workspaceId) return c.json({ error: "not_set_up" as const }, 503);
-      const { name, version, interfaces, canScan } = c.req.valid("json");
+      const { name, version, interfaces, canScan, canCheck } = c.req.valid("json");
       const stored = await changeWorkspace(db, workspaceId, async (tx) => {
         const [others] = await tx
           .select({ n: count() })
@@ -99,6 +115,7 @@ export function probeReportRoutes({
             version,
             interfaces,
             canScan,
+            canCheck,
             connectedSince: seen,
             lastSeenAt: seen,
           })
@@ -108,6 +125,7 @@ export function probeReportRoutes({
               version,
               interfaces,
               canScan,
+              canCheck,
               lastSeenAt: seen,
               connectedSince: sql`case when ${probes.lastSeenAt} < ${connectedAfter.toISOString()}::timestamptz
                 then ${seen.toISOString()}::timestamptz else ${probes.connectedSince} end`,
@@ -115,13 +133,26 @@ export function probeReportRoutes({
           })
           .returning({ id: probes.id });
         await expireScans(tx, workspaceId, seen);
-        return { scan: canScan && probe ? await takeScanJob(tx, probe.id) : undefined };
+        return {
+          scan: canScan && probe ? await takeScanJob(tx, probe.id) : undefined,
+          checks: canCheck && probe ? await checksFor(tx, workspaceId, probe.id, seen) : undefined,
+        };
       });
       if (!stored) return c.json({ error: "too_many_probes" as const }, 409);
       return c.json({
         nextReportSeconds: PROBE_REPORT_SECONDS,
         ...(stored.scan && { scan: stored.scan }),
+        ...(stored.checks && { checks: stored.checks }),
       });
+    })
+    .post("/results", requireToken, jsonBody(checkResults), async (c) => {
+      const workspaceId = await installationWorkspace(db, singlePerson);
+      if (!workspaceId) return c.json({ error: "not_set_up" as const }, 503);
+      const { results } = c.req.valid("json");
+      const at = now();
+      await changeWorkspace(db, workspaceId, (tx) => recordResults(tx, workspaceId, results, at));
+      await refreshStatuses(db, workspaceId, at);
+      return c.body(null, 204);
     })
     .post("/scans/:scanId", requireToken, jsonBody(scanResult), async (c) => {
       const workspaceId = await installationWorkspace(db, singlePerson);

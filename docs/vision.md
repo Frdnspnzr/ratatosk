@@ -40,8 +40,8 @@ updated as work lands; the plan is in the [backlog](backlog/README.md).
 | R4  | Devices, physical, virtual or hosted, each with any number of roles, interfaces, MAC and IP addresses.                                        | Done          |
 | R5  | Logical networks: LAN and Wi-Fi sharing one address space, provider networks, VPN overlays, the internet.                                     | Done          |
 | R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Done          |
-| R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Planned (0.3) |
-| R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Planned (0.3) |
+| R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Done          |
+| R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Done          |
 | R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Planned (0.4) |
 | R10 | Physical connections, cable or wireless, without ports; the way from a device to the internet.                                                | Planned (0.5) |
 | R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Planned (0.6) |

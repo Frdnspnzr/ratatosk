@@ -3,7 +3,7 @@
 id: RTK-12
 title: Checks with ping, TCP and HTTP
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Monitoring]
 milestone: "0.3"

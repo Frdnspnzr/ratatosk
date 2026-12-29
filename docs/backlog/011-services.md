@@ -3,7 +3,7 @@
 id: RTK-11
 title: Services
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Services]
 milestone: "0.3"

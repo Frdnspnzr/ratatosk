@@ -3,7 +3,7 @@
 id: RTK-14
 title: Dashboard by layers
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Monitoring, UI]
 milestone: "0.3"

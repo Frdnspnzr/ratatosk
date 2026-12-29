@@ -9,6 +9,8 @@
 
 import type {
   AddressMethod,
+  CheckConfig,
+  CheckOutcome,
   DeviceForm,
   DeviceRole,
   FoundHost,
@@ -24,6 +26,33 @@ export interface DemoWorkspace {
   networks: DemoNetwork[];
   hardware: DemoHardware[];
   devices: DemoDevice[];
+  clusters: DemoCluster[];
+  /** A service comes after the one it runs in or is managed by. */
+  services: DemoService[];
+  checks: DemoCheck[];
+}
+
+export interface DemoCluster {
+  name: string;
+  nodes: string[];
+}
+
+export interface DemoService {
+  name: string;
+  /** The device it runs on, or else `parent`. */
+  host?: string;
+  parent?: string;
+  managedBy?: string;
+  urls?: string[];
+}
+
+/** A check of a device or service, and what the demo's probe answers to it. */
+export interface DemoCheck {
+  device?: string;
+  service?: string;
+  config: CheckConfig;
+  outcome: CheckOutcome;
+  message: string;
 }
 
 export interface DemoNetwork {
@@ -56,6 +85,9 @@ export interface DemoDevice {
   location: string;
   hardware?: string;
   notes?: string;
+  /** For virtual devices: the cluster they run on, and the node they are on. */
+  cluster?: string;
+  currentNode?: string;
   interfaces: {
     network: string;
     name?: string;
@@ -108,6 +140,20 @@ const CLOUD = "Example Cloud";
 /** Documentation MAC addresses (RFC 7042); `02:…` ones count as randomized. */
 const mac = (last: string) => `00:00:5e:00:53:${last}`;
 const PHONE_MAC = "02:00:5e:00:53:50";
+
+const ping = (device: string, host: string): DemoCheck => ({
+  device,
+  config: { type: "ping", host },
+  outcome: "ok",
+  message: "",
+});
+
+const web = (service: string, url: string): DemoCheck => ({
+  service,
+  config: { type: "http", url, expectedStatus: null, text: "", ignoreCertificate: false },
+  outcome: "ok",
+  message: "",
+});
 
 function home(today: string): DemoWorkspace {
   const ago = (days: number) => addDays(today, -days);
@@ -235,10 +281,21 @@ function home(today: string): DemoWorkspace {
         ],
       },
       {
+        name: "pve2",
+        form: "physical",
+        roles: ["server"],
+        location: HOME,
+        interfaces: [
+          { network: "LAN", name: "vmbr0", mac: mac("09"), addresses: [lan("192.0.2.9")] },
+        ],
+      },
+      {
         name: "apphost",
         form: "virtual",
         roles: ["server"],
         location: HOME,
+        cluster: "lab",
+        currentNode: "pve1",
         interfaces: [
           {
             network: "LAN",
@@ -249,6 +306,15 @@ function home(today: string): DemoWorkspace {
           },
           { network: "VPN", name: "tailscale0", addresses: [lan("198.51.100.10")] },
         ],
+      },
+      {
+        name: "media",
+        form: "virtual",
+        roles: ["server"],
+        location: HOME,
+        cluster: "lab",
+        currentNode: "pve2",
+        interfaces: [{ network: "LAN", mac: mac("11"), addresses: [lan("192.0.2.11")] }],
       },
       {
         name: "laptop",
@@ -289,6 +355,53 @@ function home(today: string): DemoWorkspace {
         ],
       },
     ],
+    clusters: [{ name: "lab", nodes: ["pve1", "pve2"] }],
+    services: [
+      { name: "Docker", host: "apphost" },
+      {
+        name: "Portainer",
+        parent: "Docker",
+        urls: ["https://portainer.example.com"],
+      },
+      {
+        name: "Photos",
+        parent: "Docker",
+        managedBy: "Portainer",
+        urls: ["https://photos.example.com"],
+      },
+      { name: "Wiki", parent: "Docker", urls: ["https://wiki.example.com"] },
+      { name: "File share", host: "nas" },
+      { name: "Website", host: "web1", urls: ["https://www.example.org"] },
+      { name: "Media server", host: "media", urls: ["http://192.0.2.11:8096"] },
+    ],
+    checks: [
+      ping("router", "192.0.2.1"),
+      ping("office-switch", "192.0.2.2"),
+      ping("nas", "192.0.2.5"),
+      ping("pve1", "192.0.2.8"),
+      ping("pve2", "192.0.2.9"),
+      ping("apphost", "192.0.2.10"),
+      {
+        device: "media",
+        config: { type: "ping", host: "192.0.2.11" },
+        outcome: "failed",
+        message: "no answer",
+      },
+      web("Portainer", "https://portainer.example.com"),
+      web("Photos", "https://photos.example.com"),
+      web("Wiki", "https://wiki.example.com"),
+      {
+        service: "File share",
+        config: { type: "tcp", host: "192.0.2.5", port: 445 },
+        outcome: "ok",
+        message: "",
+      },
+      {
+        ...web("Website", "https://www.example.org"),
+        outcome: "warning",
+        message: "certificate expires in 9 days",
+      },
+    ],
   };
 }
 
@@ -305,7 +418,16 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     partner: { name: "Sam", email: "sam@example.com", password: DEMO_LOGIN.password },
     invitation: { email: "robin@example.com", role: "viewer" },
     main: home(today),
-    second: { name: "Club", locations: [], networks: [], hardware: [], devices: [] },
+    second: {
+      name: "Club",
+      locations: [],
+      networks: [],
+      hardware: [],
+      devices: [],
+      clusters: [],
+      services: [],
+      checks: [],
+    },
     probe: {
       name: "apphost",
       interfaces: [
@@ -334,4 +456,12 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
       ignored: ["192.0.2.99"],
     },
   };
+}
+
+/** What the demo's probe says about a check; nothing for checks added by hand. */
+export function demoAnswer(dataset: DemoDataset, config: unknown) {
+  const key = (c: CheckConfig) =>
+    c.type === "http" ? c.url : c.type === "tcp" ? `${c.host}:${c.port}` : c.host;
+  const found = dataset.main.checks.find((c) => key(c.config) === key(config as CheckConfig));
+  return found && { outcome: found.outcome, message: found.message };
 }

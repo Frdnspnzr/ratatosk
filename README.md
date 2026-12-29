@@ -9,8 +9,8 @@ In Norse mythology, Ratatosk is the squirrel that runs up and down the world tre
 carries messages between its ends.
 
 **Status:** early development. Accounts, deployment and updates work, and so does the inventory:
-devices, networks, hardware, locations and a scan of your own network. Services and monitoring are
-next. What comes after is in [docs/backlog](docs/backlog/README.md), the goal in
+devices, networks, hardware, locations and a scan of your own network. So do clusters, services and
+monitoring with ping, TCP and HTTP checks on a dashboard. What comes after is in [docs/backlog](docs/backlog/README.md), the goal in
 [docs/vision.md](docs/vision.md).
 
 ## Quick start (Docker)
