@@ -54,9 +54,12 @@ docker compose up --detach --wait
 api GET /health | jq -e '. == {status:"ok"}' > /dev/null
 echo "✓ v1 is running"
 
-# Ping checks work in the probe's container as compose.yaml confines it (ADR 0108).
-docker compose run --rm --no-deps -T probe ping -c 1 127.0.0.1 > /dev/null
-echo "✓ the probe can ping without privileges"
+# The image's ping works confined like the probe, where the sysctl allows it (ADR 0108). The probe
+# itself uses the host's setting, which this can't change; so a network of its own here.
+docker run --rm --network none --sysctl net.ipv4.ping_group_range="0 2147483647" \
+  --user node --read-only --cap-drop ALL --security-opt no-new-privileges \
+  ratatosk:e2e ping -c 1 127.0.0.1 > /dev/null
+echo "✓ the image can ping without privileges"
 
 # A fresh installation is open for exactly one sign-up: the owner's.
 curl -fsS localhost:3000/api/setup | jq -e '.needed == true' > /dev/null
