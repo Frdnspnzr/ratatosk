@@ -88,9 +88,10 @@ async function http(
   if (!fine) return answer("failed", `Answered with status ${status}.`);
   if (text && !body.includes(text))
     return answer("failed", "The expected text isn't in the answer.");
-  if (ends) {
+  const warnDays = config.certificateWarningDays ?? CERTIFICATE_WARNING_DAYS;
+  if (ends && warnDays > 0) {
     const days = Math.floor((ends.getTime() - deps.now().getTime()) / 86_400_000);
-    if (days < CERTIFICATE_WARNING_DAYS) {
+    if (days < warnDays) {
       return answer(
         "warning",
         days < 0 ? "The certificate has expired." : `The certificate expires in ${days} days.`,

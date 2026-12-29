@@ -37,11 +37,15 @@ changes by time alone (a probe that is gone) is stored as an event too.
 
 ## Checks
 
-| Kind | Failed                                                    | Warning                            |
-| ---- | --------------------------------------------------------- | ---------------------------------- |
-| Ping | no answer                                                 |                                    |
-| TCP  | no connection                                             |                                    |
-| HTTP | no answer, unexpected status or text, invalid certificate | certificate expires within 14 days |
+| Kind | Failed                                                    | Warning                  |
+| ---- | --------------------------------------------------------- | ------------------------ |
+| Ping | no answer                                                 |                          |
+| TCP  | no connection                                             |                          |
+| HTTP | no answer, unexpected status or text, invalid certificate | certificate expires soon |
+
+The certificate warning comes 14 days ahead unless the check says otherwise; 0 turns it off, which
+suits certificates that live only a day or so and renew themselves. An expired certificate still
+fails (unless the check doesn't verify it).
 
 Without an expected status, HTTP follows up to five redirects and takes any success. Checks are
 offered from what is known (an address, a service's URL) and only created when accepted.

@@ -12,6 +12,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import { CERTIFICATE_WARNING_DAYS } from "@ratatosk/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { api } from "../api.ts";
@@ -52,6 +53,9 @@ function CheckModal({
   const [expectedStatus, setExpectedStatus] = useState<number | string>(web?.expectedStatus ?? "");
   const [text, setText] = useState(web?.text ?? "");
   const [ignoreCertificate, setIgnore] = useState(web?.ignoreCertificate ?? false);
+  const [warningDays, setWarningDays] = useState<number | string>(
+    web?.certificateWarningDays ?? CERTIFICATE_WARNING_DAYS,
+  );
   const [interval, setSeconds] = useState<number | string>(check?.intervalSeconds ?? 60);
 
   const save = useChange(async () => {
@@ -70,6 +74,8 @@ function CheckModal({
                 expectedStatus: expectedStatus === "" ? null : Number(expectedStatus),
                 text,
                 ignoreCertificate,
+                certificateWarningDays:
+                  warningDays === "" ? CERTIFICATE_WARNING_DAYS : Number(warningDays),
               },
     };
     const checks = api.workspaces[":workspaceId"].checks;
@@ -116,6 +122,15 @@ function CheckModal({
             label="Expected text"
             value={text}
             onChange={(e) => setText(e.currentTarget.value)}
+          />
+          <NumberInput
+            label="Warn before the certificate expires (days)"
+            description="0: never warn, for short-lived certificates that renew themselves"
+            min={0}
+            max={365}
+            allowDecimal={false}
+            value={warningDays}
+            onChange={setWarningDays}
           />
           <Checkbox
             label="Accept a certificate that can't be verified (self-signed)"
