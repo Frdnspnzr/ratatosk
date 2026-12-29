@@ -3,7 +3,7 @@
 id: RTK-3
 title: First installation and release v0.1.0
 type: Task
-status: Implemented
+status: Done
 priority: high
 labels: [Ops]
 milestone: "0.1"
