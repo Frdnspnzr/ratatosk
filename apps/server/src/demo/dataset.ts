@@ -7,6 +7,8 @@
  * data together for screenshots or reviews.
  */
 
+import type { ProbeReport } from "@ratatosk/core";
+
 export interface DemoWorkspace {
   name: string;
 }
@@ -26,6 +28,8 @@ export interface DemoDataset {
   invitation: { email: string; role: "viewer" };
   /** In single-person mode: the owner's only workspace. */
   main: DemoWorkspace;
+  /** What the simulated probe reports: the demo must not show the machine it runs on. */
+  probe: Omit<ProbeReport, "version">;
   /** Not in single-person mode. */
   second: DemoWorkspace;
 }
@@ -53,5 +57,16 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     invitation: { email: "robin@example.com", role: "viewer" },
     main: { name: "Home" },
     second: { name: "Club" },
+    probe: {
+      name: "apphost",
+      interfaces: [
+        {
+          name: "eth0",
+          mac: "02:00:5e:00:53:10",
+          addresses: ["192.0.2.10/24", "2001:db8:1::10/64"],
+        },
+        { name: "tailscale0", mac: null, addresses: ["198.51.100.10/32"] },
+      ],
+    },
   };
 }

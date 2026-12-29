@@ -1,6 +1,6 @@
 #!/bin/sh
-# End-to-end test of the app without Docker images: starts the server and the updater straight
-# from the sources (like `pnpm dev`, but without Vite), then checks the first-start flow: the
+# End-to-end test of the app without Docker images: starts server, updater and probe
+# straight from the sources (like `pnpm dev`, but without Vite), then checks the first-start flow: the
 # first sign-up becomes the instance owner and closes registration, the owner can create a
 # workspace (or, in single-person mode, has exactly one), and the app reaches the updater.
 # Needs an EMPTY PostgreSQL database in DATABASE_URL (default: a fresh database "app_e2e" on the
@@ -25,6 +25,7 @@ export APP_URL="$base" PORT="$port" DATABASE_URL
 unset SETUP_TOKEN
 export APP_SECRET=e2e-secret-e2e-secret-e2e-secret-e2e
 export UPDATER_URL="http://localhost:$updater_port"
+export PROBE_TOKEN=e2e-probe-token-e2e-probe-token-1234
 export LOG_LEVEL=info PASSWORD_BREACH_CHECK=false
 
 pids=""
@@ -33,6 +34,7 @@ cleanup() {
   for pid in $pids; do kill "$pid" 2> /dev/null || true; done
   if [ $status -ne 0 ]; then
     echo "--- server" >&2; tail -n 100 "$work/server.log" >&2 || true
+    echo "--- probe" >&2; tail -n 100 "$work/probe.log" >&2 || true
     echo "--- updater" >&2; tail -n 100 "$work/updater.log" >&2 || true
   fi
 }
@@ -55,6 +57,10 @@ node apps/server/src/main.ts > "$work/server.log" 2>&1 &
 pids="$pids $!"
 
 wait_for "app is up" "curl -fsS $base/api/health"
+PROBE_APP_URL="$base" PROBE_NAME=e2e-probe node apps/probe/src/main.ts > "$work/probe.log" 2>&1 &
+probe_pid="$!"
+pids="$pids $probe_pid"
+wait_for "probe waits for the first account" "grep -q 'not set up yet' $work/probe.log"
 
 setup_token=$(sed -n 's/^First-run setup token: //p' "$work/server.log" | tail -1)
 [ -n "$setup_token" ]
@@ -88,6 +94,17 @@ fi
 
 curl -fsS -b "$jar" "$base/api/admin/system" | jq -e '.updater.kind == "ok"' > /dev/null
 echo "✓ app reaches the updater"
+
+# The probe (ADR 0105). Restarted, so the test doesn't wait for its next regular report.
+kill "$probe_pid"
+PROBE_APP_URL="$base" PROBE_NAME=e2e-probe node apps/probe/src/main.ts > "$work/probe.log" 2>&1 &
+pids="$pids $!"
+workspace="$(curl -fsS -b "$jar" "$base/api/me" | jq -r '.workspaces[0].id')"
+wait_for "probe is connected" "curl -fsS -b $jar $base/api/workspaces/$workspace/probes |
+  jq -e '.probes | length == 1 and .[0].name == \"e2e-probe\" and .[0].connected'"
+[ "$(status_of -H 'authorization: Bearer wrong' -H 'content-type: application/json' -d '{}' \
+  "$base/api/probe/report")" = 401 ]
+echo "✓ a probe without the token is refused"
 
 # State-changing requests only from the app's own origin (ADR 0026), over a real HTTP connection
 # with the owner's cookie. The route is harmless: an unknown invitation answers 404 once the guard

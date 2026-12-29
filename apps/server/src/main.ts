@@ -55,6 +55,7 @@ const app = createApp({
   version: config.APP_VERSION,
   webDist: config.WEB_DIST,
   updater,
+  probeToken: config.PROBE_TOKEN,
   secrets,
   fetch: globalThis.fetch,
   proxies: trustedProxies(config.TRUSTED_PROXIES),

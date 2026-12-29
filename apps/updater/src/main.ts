@@ -15,6 +15,7 @@ if (!appSecret || appSecret.length < 32) {
 const projectMount = env.PROJECT_DIR ?? "/project";
 const updater = new Updater(new DockerCli(exec, { projectMount }), {
   appService: env.APP_SERVICE ?? "app",
+  probeService: env.PROBE_SERVICE ?? "probe",
   updaterService: env.UPDATER_SERVICE ?? "updater",
   dbService: env.DB_SERVICE ?? "db",
   dbUser: env.DB_USER ?? "app",

@@ -1,5 +1,5 @@
 # Ratatosk + PostgreSQL + updater. Copy this file and .env.example to your server:
-#   cp .env.example .env   # set APP_URL, APP_SECRET and POSTGRES_PASSWORD
+#   cp .env.example .env   # set APP_URL, APP_SECRET, POSTGRES_PASSWORD, PROBE_TOKEN
 #   docker compose up -d
 # Updates: admin page (System) in the app, or ./update.sh (see docs/operations/deployment.md)
 services:
@@ -23,6 +23,8 @@ services:
       # Breached-password check on sign-up and password change (docs/adr/0022-...); "false" turns it off.
       BACKGROUND_JOBS: ${BACKGROUND_JOBS:-true}
       PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-true}
+      # What the probe below reports with. The app accepts probes only if it is set.
+      PROBE_TOKEN: ${PROBE_TOKEN:-}
       # Remove together with the updater service if you don't want updates from the UI.
       UPDATER_URL: http://updater:8080
     depends_on:
@@ -76,6 +78,27 @@ services:
       timeout: 5s
       start_period: 30s
       start_interval: 2s
+
+  # Sits in the host's network, which the app can't see from its own (docs/adr/0105-...). It
+  # reports to the app and opens no port itself. Remove this service if you don't want it, or run
+  # it on another machine (docs/operations/deployment.md#probe).
+  probe:
+    image: ${RATATOSK_IMAGE:-ghcr.io/frdnspnzr/ratatosk:latest}
+    restart: unless-stopped
+    command: ["node", "/app/apps/probe/src/main.ts"]
+    network_mode: host
+    environment:
+      PROBE_TOKEN: ${PROBE_TOKEN:?set PROBE_TOKEN in .env}
+      # Where the probe reaches the app from the host. Change it if you change the port in PUBLISH.
+      PROBE_APP_URL: ${PROBE_APP_URL:-http://127.0.0.1:3000}
+      # Default: the host's name.
+      PROBE_NAME: ${PROBE_NAME:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # The image's health check is the app's; the Settings page shows whether the probe is connected.
+    healthcheck:
+      disable: true
 
 volumes:
   db:

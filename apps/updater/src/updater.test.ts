@@ -46,6 +46,9 @@ class FakeDocker implements DockerOps {
   remote = new Map([[REF, "sha256:old"]]);
   app = { imageId: "sha256:old", imageRef: REF, health: "healthy" as string | null };
   selfImageId = "sha256:old";
+  /** The probe's service: its container's image, null without a container, undefined without a service. */
+  probe: { imageId: string } | null | undefined = undefined;
+  probeFails = false;
   /** Where recreate() reads RATATOSK_IMAGE from, like Compose. */
   envFile: string | null = null;
   /** Health states the app goes through after each recreate. */
@@ -91,7 +94,14 @@ class FakeDocker implements DockerOps {
   async appliedMigrations() {
     return this.applied.map((m) => `${m.hash}|${m.createdAt}`).join("\n");
   }
-  async container(): Promise<ContainerInfo> {
+  async hasService(service: string) {
+    return service === "app" || (service === "probe" && this.probe !== undefined);
+  }
+  async container(service: string): Promise<ContainerInfo | null> {
+    if (service === "probe") {
+      if (this.probe === undefined) throw new Error("no such service: probe");
+      return this.probe && { ...(await this.self()), id: "probe", imageId: this.probe.imageId };
+    }
     const next = this.#pendingHealth.shift();
     if (next) this.app.health = next;
     return {
@@ -129,7 +139,13 @@ class FakeDocker implements DockerOps {
     this.calls.push("dump");
     await writeFile(file, "dump");
   }
-  async recreate() {
+  async recreate(service: string) {
+    if (service === "probe") {
+      this.calls.push("recreate probe");
+      if (this.probeFails) throw new Error("probe broken");
+      this.probe = { imageId: this.app.imageId };
+      return;
+    }
     this.calls.push("recreate");
     this.executed.push("recreate");
     const env = this.envFile ? await readFile(this.envFile, "utf8") : "";
@@ -176,6 +192,7 @@ beforeEach(async () => {
   verifier = new FakeVerifier();
   options = {
     appService: "app",
+    probeService: "probe",
     updaterService: "updater",
     dbService: "db",
     dbUser: "app",
@@ -234,6 +251,48 @@ describe("Updater", () => {
       "handoff updater sha256:new",
     ]);
     expect(await readdir(join(options.dataDir, "backups"))).toHaveLength(1);
+  });
+
+  it("moves the probe to the new version once the app is healthy", async () => {
+    docker.publish("sha256:new", "main@new");
+    docker.probe = { imageId: "sha256:old" };
+    const updater = new Updater(docker, options);
+    await updater.startUpdate();
+    expect(updater.status().lastUpdate?.ok).toBe(true);
+    expect(docker.probe).toEqual({ imageId: "sha256:new" });
+    expect(docker.calls.indexOf("recreate probe")).toBeGreaterThan(
+      docker.calls.indexOf("recreate"),
+    );
+    expect(docker.calls.indexOf("recreate probe")).toBeLessThan(docker.calls.indexOf("prune"));
+  });
+
+  it("doesn't start a probe that has no container", async () => {
+    docker.publish("sha256:new", "main@new");
+    docker.probe = null;
+    const updater = new Updater(docker, options);
+    await updater.startUpdate();
+    expect(updater.status().lastUpdate?.ok).toBe(true);
+    expect(docker.calls).not.toContain("recreate probe");
+  });
+
+  it("updates the app even if the probe can't be recreated", async () => {
+    docker.publish("sha256:new", "main@new");
+    docker.probe = { imageId: "sha256:old" };
+    docker.probeFails = true;
+    const updater = new Updater(docker, options);
+    await updater.startUpdate();
+    expect(updater.status()).toMatchObject({ state: "idle", lastUpdate: { ok: true } });
+    expect(updater.status().log.join("\n")).toContain("Updating the probe failed: probe broken");
+  });
+
+  it("leaves the probe alone when the new app is rolled back", async () => {
+    docker.publish("sha256:new", "main@new");
+    docker.probe = { imageId: "sha256:old" };
+    docker.healthAfterRecreate = ["unhealthy"];
+    const updater = new Updater(docker, options);
+    await updater.startUpdate();
+    expect(updater.status().lastUpdate?.ok).toBe(false);
+    expect(docker.calls).not.toContain("recreate probe");
   });
 
   it("keeps only the newest backups", async () => {
@@ -333,8 +392,8 @@ describe("Updater", () => {
 
     // The previous version comes up healthy again.
     const recreate = docker.recreate.bind(docker);
-    docker.recreate = async () => {
-      await recreate();
+    docker.recreate = async (service) => {
+      await recreate(service);
       docker.healthAfterRecreate = ["healthy"];
     };
     await updater.startUpdate();

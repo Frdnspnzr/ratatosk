@@ -23,6 +23,7 @@ import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { ROLE_LABELS } from "../labels.ts";
 import { meQuery, useSinglePerson } from "../session.ts";
+import { ProbesCard } from "./probes.tsx";
 
 export function useWorkspaceId() {
   const { workspaceId } = useParams({ strict: false }) as { workspaceId?: string };
@@ -151,7 +152,7 @@ export function WorkspaceSettingsPage() {
   });
 
   if (!workspace) return null;
-  if (singlePerson) return <InstallationSettings />;
+  if (singlePerson) return <InstallationSettings workspaceId={workspace.id} />;
   return (
     <Stack gap="lg" maw={760}>
       <Title order={1}>Settings</Title>
@@ -212,12 +213,13 @@ export function WorkspaceSettingsPage() {
           </Stack>
         </Card>
       )}
+      <ProbesCard workspaceId={workspace.id} canEdit={workspace.role !== "viewer"} />
     </Stack>
   );
 }
 
 /** Single-person mode: the workspace is invisible, so there is nothing to set up about it. */
-function InstallationSettings() {
+function InstallationSettings({ workspaceId }: { workspaceId: string }) {
   const isOwner = useQuery(meQuery).data?.user.instanceRole === "owner";
   return (
     <Stack gap="lg" maw={760}>
@@ -242,6 +244,7 @@ function InstallationSettings() {
           />
         )}
       </Card>
+      <ProbesCard workspaceId={workspaceId} canEdit />
     </Stack>
   );
 }
