@@ -35,6 +35,7 @@ const config = z.discriminatedUnion("type", [
     expectedStatus: z.number().int().min(100).max(599).nullable().default(null),
     text: z.string().max(200).default(""),
     ignoreCertificate: z.boolean().default(false),
+    certificateWarningDays: z.number().int().min(0).max(365).optional(),
   }),
 ]);
 

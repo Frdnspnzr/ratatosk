@@ -15,6 +15,8 @@ export type CheckConfig =
       text: string;
       /** For self-signed certificates. */
       ignoreCertificate: boolean;
+      /** Warn this many days before the certificate ends; 0 never, unset the default. */
+      certificateWarningDays?: number | undefined;
     };
 
 /** `unknown`: the probe couldn't ask, which says nothing about the thing. */

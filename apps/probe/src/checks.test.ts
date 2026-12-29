@@ -98,6 +98,14 @@ describe("http", () => {
     });
     expect((await ending(days(-1))).message).toBe("The certificate has expired.");
   });
+
+  it("warns as early as the check says, or never", async () => {
+    const ending = (certificateWarningDays: number, end: Date) =>
+      runCheck(http({ certificateWarningDays }), answering({ certificateEnds: end }).deps);
+    expect((await ending(30, days(20))).outcome).toBe("warning");
+    expect((await ending(3, days(5))).outcome).toBe("ok");
+    expect((await ending(0, days(0.5))).outcome).toBe("ok");
+  });
 });
 
 describe("Schedule", () => {

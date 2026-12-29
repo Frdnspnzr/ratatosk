@@ -312,6 +312,21 @@ why.
 
   65535 covers the probe's group and also works in an unprivileged LXC container, which refuses
   larger values (`Invalid argument`) because it has no such group IDs.
+- **Your own certificate authority:** the probe's container doesn't see what its host trusts, so
+  HTTPS checks fail with `unable to get local issuer certificate`. Give it the host's certificates
+  with a `compose.override.yaml` next to `compose.yaml`, then run `docker compose up -d probe`:
+
+  ```yaml
+  services:
+    probe:
+      volumes:
+        - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/host-ca.crt:ro
+      environment:
+        NODE_EXTRA_CA_CERTS: /etc/ssl/host-ca.crt
+  ```
+
+  The path is the one of Debian, Ubuntu and Alpine; add your CA there first
+  (`update-ca-certificates`).
 - **Without it:** remove the `probe` service from `compose.yaml` and run
   `docker compose up -d --remove-orphans`. Everything but scanning and checks works; what was checked turns
   Unknown.
