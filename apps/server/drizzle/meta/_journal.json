@@ -15,6 +15,13 @@
       "when": 1797803181765,
       "tag": "0001_known_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798544968521,
+      "tag": "0002_probes",
+      "breakpoints": true
     }
   ]
 }

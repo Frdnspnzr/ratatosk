@@ -1,0 +1,12 @@
+/* The primary action is one of the two things that glow (docs/design.md). */
+.button {
+  &[data-variant="filled"]:not([data-disabled], :disabled) {
+    box-shadow: 0 2px 14px alpha(var(--button-bg), 0.25);
+  }
+}
+
+/* Inputs sit on cards: sunken, with a border that is visible there. */
+.input[data-variant="default"]:not([data-error], [data-success]) {
+  --input-bg: var(--mantine-color-dark-7);
+  --input-bd: var(--mantine-color-dark-3);
+}

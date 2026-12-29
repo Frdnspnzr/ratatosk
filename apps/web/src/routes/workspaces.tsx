@@ -1,25 +1,29 @@
 import {
   Alert,
   Badge,
-  Box,
   Button,
   Card,
-  Flex,
   Group,
+  NavLink,
   Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
 import { MAX_WORKSPACE_NAME_LENGTH } from "@ratatosk/core";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconChevronRight,
+  IconSettings,
+  IconShieldLock,
+} from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Outlet, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
 import { ROLE_LABELS } from "../labels.ts";
 import { meQuery, useSinglePerson } from "../session.ts";
-import { WorkspaceNav } from "./workspace-nav.tsx";
+import { ProbesCard } from "./probes.tsx";
 
 export function useWorkspaceId() {
   const { workspaceId } = useParams({ strict: false }) as { workspaceId?: string };
@@ -58,9 +62,9 @@ export function WorkspacesPage() {
   };
 
   return (
-    <Stack gap="lg" maw={640} mx="auto">
-      <Title order={2}>Workspaces</Title>
-      {me.isError && <Alert color="red">The workspaces could not be loaded.</Alert>}
+    <Stack gap="lg" maw={760}>
+      <Title order={1}>Workspaces</Title>
+      {me.isError && <Alert color="down">The workspaces could not be loaded.</Alert>}
       {me.data?.workspaces.length === 0 && (
         <Text c="dimmed">You don't have a workspace yet. Create your first one.</Text>
       )}
@@ -98,7 +102,7 @@ export function WorkspacesPage() {
               onChange={(e) => setName(e.currentTarget.value)}
             />
             {create.isError && (
-              <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+              <Alert color="down" icon={<IconAlertTriangle size={16} />}>
                 {create.error.message}
               </Alert>
             )}
@@ -110,39 +114,6 @@ export function WorkspacesPage() {
           </Stack>
         </form>
       </Card>
-    </Stack>
-  );
-}
-
-/** Frame of everything under `/workspaces/$workspaceId`: navigation (wide screens) next to the page. */
-export function WorkspaceLayout() {
-  const workspace = useCurrentWorkspace();
-  const workspaceId = useWorkspaceId();
-  if (!workspace) return null;
-  // The navigation scrolls with the page: one scroll position, not two.
-  return (
-    <Flex gap="xl" align="flex-start" maw={1500} mx="auto">
-      <Box w={260} visibleFrom="sm" style={{ flexShrink: 0 }}>
-        <WorkspaceNav workspaceId={workspaceId} name={workspace.name} />
-      </Box>
-      <Box style={{ flex: 1, minWidth: 0 }}>
-        <Outlet />
-      </Box>
-    </Flex>
-  );
-}
-
-/**
- * The workspace's start page. Placeholder: an app puts its main screen here (and its other
- * screens as further routes under `/workspaces/$workspaceId`, linked from `WorkspaceNav`).
- */
-export function WorkspaceOverviewPage() {
-  const workspace = useCurrentWorkspace();
-  if (!workspace) return null;
-  return (
-    <Stack gap="md">
-      <Title order={2}>{workspace.name}</Title>
-      <Text c="dimmed">The app's main screen goes here.</Text>
     </Stack>
   );
 }
@@ -181,9 +152,11 @@ export function WorkspaceSettingsPage() {
   });
 
   if (!workspace) return null;
+  if (singlePerson) return <InstallationSettings workspaceId={workspace.id} />;
   return (
-    <Stack gap="lg">
-      {!singlePerson && <Text>Your role: {ROLE_LABELS[workspace.role]}</Text>}
+    <Stack gap="lg" maw={760}>
+      <Title order={1}>Settings</Title>
+      <Text>Your role: {ROLE_LABELS[workspace.role]}</Text>
 
       {workspace.role === "owner" && (
         <Card withBorder padding="lg">
@@ -213,15 +186,15 @@ export function WorkspaceSettingsPage() {
                 </Button>
               </Group>
             </form>
-            {singlePerson ? null : confirmDelete ? (
-              <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+            {confirmDelete ? (
+              <Alert color="down" icon={<IconAlertTriangle size={16} />}>
                 <Stack gap="sm">
                   <Text size="sm">
                     The workspace “{workspace.name}” and everything in it will be deleted
                     permanently.
                   </Text>
                   <Group>
-                    <Button color="red" loading={remove.isPending} onClick={() => remove.mutate()}>
+                    <Button color="down" loading={remove.isPending} onClick={() => remove.mutate()}>
                       Delete permanently
                     </Button>
                     <Button variant="default" onClick={() => setConfirmDelete(false)}>
@@ -232,7 +205,7 @@ export function WorkspaceSettingsPage() {
               </Alert>
             ) : (
               <Group>
-                <Button variant="subtle" color="red" onClick={() => setConfirmDelete(true)}>
+                <Button variant="subtle" color="down" onClick={() => setConfirmDelete(true)}>
                   Delete workspace
                 </Button>
               </Group>
@@ -240,6 +213,38 @@ export function WorkspaceSettingsPage() {
           </Stack>
         </Card>
       )}
+      <ProbesCard workspaceId={workspace.id} canEdit={workspace.role !== "viewer"} />
+    </Stack>
+  );
+}
+
+/** Single-person mode: the workspace is invisible, so there is nothing to set up about it. */
+function InstallationSettings({ workspaceId }: { workspaceId: string }) {
+  const isOwner = useQuery(meQuery).data?.user.instanceRole === "owner";
+  return (
+    <Stack gap="lg" maw={760}>
+      <Title order={1}>Settings</Title>
+      <Card withBorder padding="xs">
+        <NavLink
+          component={Link}
+          to="/account"
+          label="Account & security"
+          description="Password, two-factor authentication, active sessions"
+          leftSection={<IconShieldLock size={20} stroke={1.5} />}
+          rightSection={<IconChevronRight size={16} />}
+        />
+        {isOwner && (
+          <NavLink
+            component={Link}
+            to="/admin/system"
+            label="System"
+            description="Version, updates and update channel"
+            leftSection={<IconSettings size={20} stroke={1.5} />}
+            rightSection={<IconChevronRight size={16} />}
+          />
+        )}
+      </Card>
+      <ProbesCard workspaceId={workspaceId} canEdit />
     </Stack>
   );
 }

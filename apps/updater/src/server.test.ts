@@ -12,6 +12,7 @@ afterEach(() => {
 async function start() {
   const updater = new Updater({} as DockerOps, {
     appService: "app",
+    probeService: "probe",
     updaterService: "updater",
     dbService: "db",
     dbUser: "app",

@@ -2,18 +2,19 @@
 
 # Base images are pinned by digest (the tag is only for humans and Dependabot, which moves both),
 # so what ends up in an image that runs as root on the host can't change under us (ADR 0025).
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 # Node 25+ no longer ships Corepack, so it is installed explicitly.
 RUN npm install --global corepack && corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/probe/package.json apps/probe/
 COPY apps/server/package.json apps/server/
 COPY apps/updater/package.json apps/updater/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 
 # --- Tools the updater needs -----------------------------------------------------
-FROM docker:29-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d AS docker-cli
+FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-cli
 # cosign verifies the signature of every image the updater is about to use. Pinned by digest (the
 # multi-arch index of the official image, itself signed by the Sigstore project), not downloaded
 # by a script at build time. ci.yml signs with the same cosign release (cosign-release there).
@@ -47,6 +48,7 @@ COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
 COPY packages/core packages/core
 COPY apps/updater apps/updater
+COPY apps/probe apps/probe
 COPY apps/server apps/server
 COPY --from=web /app/apps/web/dist apps/web/dist
 

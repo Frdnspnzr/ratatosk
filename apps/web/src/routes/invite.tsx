@@ -44,7 +44,7 @@ export function InvitePage() {
   const info = invitation.data;
   if (!info) {
     return (
-      <Alert color="orange" icon={<IconAlertTriangle size={16} />} title="Invitation invalid">
+      <Alert color="warning" icon={<IconAlertTriangle size={16} />} title="Invitation invalid">
         This link has expired or was already used. Please ask for a new one.
       </Alert>
     );
@@ -63,7 +63,7 @@ export function InvitePage() {
         <Stack gap="sm">
           <Text>You are logged in as {user.user.name}.</Text>
           {join.isError && (
-            <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+            <Alert color="down" icon={<IconAlertTriangle size={16} />}>
               {join.error.message}
             </Alert>
           )}

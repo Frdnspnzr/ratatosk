@@ -44,6 +44,8 @@ export interface DockerOps {
    * doesn't exist yet.
    */
   appliedMigrations(service: string, user: string, database: string): Promise<string>;
+  /** Whether the Compose project defines the service: optional ones may have been removed. */
+  hasService(service: string): Promise<boolean>;
   container(service: string): Promise<ContainerInfo | null>;
   self(): Promise<ContainerInfo>;
   /** Inspects an image by tag, digest reference or id. Never runs anything from it. */
@@ -159,6 +161,11 @@ export class DockerCli implements DockerOps {
     if (result.code === 0) return result.stdout;
     if (/does not exist/.test(result.stderr)) return "";
     throw new Error(`Reading the applied migrations failed: ${result.stderr.trim()}`);
+  }
+
+  async hasService(service: string) {
+    const services = await this.#compose(["config", "--services"]);
+    return services.split("\n").some((line) => line.trim() === service);
   }
 
   async container(service: string) {

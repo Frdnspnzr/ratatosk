@@ -6,15 +6,20 @@ How the UI looks. Built with Mantine components and its theme
 - **Dark only** for now. Surfaces are near-black with a violet tint, in three steps: page, card,
   raised. Every color is a theme variable, so a light scheme can be added.
 - **Violet is the accent**, for the selected thing and the primary action. Green, yellow and red
-  belong to status and appear nowhere else.
+  belong to status and to the outcome of an action (saved, failed, delete), never to decoration.
 - **Status is never color alone.** OK is a dot, Warning a square, Down a diamond, Affected a ring with
   a dashed outline, always with a word next to it or in its accessible name.
 - **Glow is rare**: the primary button and what is down right now. Nothing else glows.
 - **Manrope** for text, **JetBrains Mono** for technical values (addresses, times, versions). Both
-  are bundled; the app loads nothing from other servers.
+  are bundled (SIL Open Font License, npm packages from Fontsource); the app loads nothing from other
+  servers.
 - **Overview by layers.** The dashboard shows everything from the internet down to the services as one
   row per layer. Focusing a thing that is down keeps it and what it affects bright and dims the rest.
 - **Roles are pills**, wherever a device appears, always all of them.
+- **The sidebar is the navigation**: Dashboard, then the groups Infrastructure, Network, Inventory and
+  Setup, and the account menu at the bottom. On a phone it is a drawer. The areas are listed in
+  [`sections.ts`](../apps/web/src/sections.ts); one that isn't built yet says what it will show and in
+  which version.
 - **Lists are compact tables** in a card, grouped by location, with children indented below their
   cluster.
 - **A device page** starts with its way to the internet, then metrics, what is attached and running,

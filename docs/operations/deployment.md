@@ -38,11 +38,18 @@ cp .env.example .env
 #   APP_URL            URL you open Ratatosk at, e.g. https://app.example.com
 #   APP_SECRET         openssl rand -base64 48
 #   POSTGRES_PASSWORD  any strong password
+#   PROBE_TOKEN        openssl rand -hex 32
 #   PUBLISH            optional, e.g. 3000 to listen on all interfaces (default 127.0.0.1:3000)
 docker compose up -d
 ```
 
 Database migrations run automatically when the container starts.
+
+Until the first release exists there is no `latest` image: set
+`RATATOSK_IMAGE=ghcr.io/frdnspnzr/ratatosk:edge` in `.env` first, which follows the Dev channel.
+
+If you publish the app on another port, tell the [probe](#probe): with `PUBLISH=127.0.0.1:8080` it
+needs `PROBE_APP_URL=http://127.0.0.1:8080`.
 
 ## First start: create the owner account
 
@@ -144,7 +151,8 @@ Dev, it lists the commits instead. **Update now**:
    newest `KEEP_BACKUPS`, default 14),
 3. pins the new version in `.env` (`RATATOSK_IMAGE=…:1.2.3` or `…:sha-<commit>`),
    recreates the `app` container and waits until it reports healthy,
-4. removes unused images and finally replaces the updater itself with the new image.
+4. recreates the `probe` container, if there is one,
+5. removes unused images and finally replaces the updater itself with the new image.
 
 The page reloads itself once the new version answers.
 
@@ -272,6 +280,9 @@ docker compose up -d
 | `UPDATER_PULL`                  | no (Compose)          | `true`                  | `false` for locally built images that aren't in a registry                                                                                                                                                                                                                                         |
 | `UPDATER_VERIFY`                | no (Compose)          | `true`                  | `false` turns off the [signature check](#signed-images) of pulled images, for forks and your own builds ([ADR 0025](../adr/0025-signed-images-and-verified-updates.md)); older `compose.yaml` files need the `UPDATER_VERIFY: ${UPDATER_VERIFY:-true}` line added (without it the default applies) |
 | `UPDATER_URL`                   | no                    | —                       | Internal URL of the updater; enables updates from the admin page                                                                                                                                                                                                                                   |
+| `PROBE_TOKEN`                   | yes (Compose)         | —                       | ≥ 32 chars. What the [probe](#probe) authenticates with, the same for app and probe. Without it the app accepts no probe                                                                                                                                                                           |
+| `PROBE_APP_URL`                 | no (Compose)          | `http://127.0.0.1:3000` | Where the probe reaches the app from the host                                                                                                                                                                                                                                                      |
+| `PROBE_NAME`                    | no (Compose)          | the host's name         | Name of the probe in the app                                                                                                                                                                                                                                                                       |
 | `DATABASE_URL`                  | yes (without Compose) | —                       | PostgreSQL connection string                                                                                                                                                                                                                                                                       |
 | `PORT`                          | no                    | `3000`                  | HTTP port inside the container                                                                                                                                                                                                                                                                     |
 | `LOG_LEVEL`                     | no                    | `info`                  | `fatal` … `trace`                                                                                                                                                                                                                                                                                  |
@@ -280,6 +291,43 @@ docker compose up -d
 | `PASSWORD_BREACH_CHECK`         | no                    | `true`                  | `false` turns off the breached-password check on sign-up and password change ([ADR 0022](../adr/0022-password-rules-and-breach-check.md)); older `compose.yaml` files need the `PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-true}` line added (without it the default applies)                 |
 
 Everything else is configured in the UI.
+
+## Probe
+
+The `probe` service sits in the host's network, where it can see what the app can't
+([ADR 0105](../adr/0105-probe.md)). It connects to the app and opens no port. **Settings** shows
+whether it is connected and which networks it is in. If it isn't, `docker compose logs probe` says
+why.
+
+- **Without it:** remove the `probe` service from `compose.yaml` and run
+  `docker compose up -d --remove-orphans`. Everything but scanning and checks from inside your network
+  works.
+- **On another machine**, for a network the app's host is not in, use a `compose.yaml` with only this:
+
+  ```yaml
+  services:
+    probe:
+      image: ghcr.io/frdnspnzr/ratatosk:latest
+      restart: unless-stopped
+      command: ["node", "/app/apps/probe/src/main.ts"]
+      network_mode: host
+      environment:
+        PROBE_TOKEN: the same as in the app's .env
+        PROBE_APP_URL: https://ratatosk.example.com
+      read_only: true
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      healthcheck:
+        disable: true
+  ```
+
+  Use HTTPS there, because the token travels with every report. The app's updater doesn't reach this
+  machine; Settings tells you when its version differs from the app's.
+
+- **Names.** Probes are told apart by name, by default the host's. Give two machines with the same
+  host name different `PROBE_NAME`s. A probe that is gone can be removed in the settings.
+- **A new token:** change `PROBE_TOKEN` in `.env`, run `docker compose up -d`, and change it on other
+  machines too.
 
 ## Reverse proxy
 

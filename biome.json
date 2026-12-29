@@ -14,7 +14,13 @@
   },
   "linter": {
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "suspicious": {
+        "noUnknownAtRules": { "level": "error", "options": { "ignore": ["mixin"] } }
+      },
+      "correctness": {
+        "noUnknownFunction": { "level": "error", "options": { "ignore": ["alpha"] } }
+      }
     }
   },
   "assist": {

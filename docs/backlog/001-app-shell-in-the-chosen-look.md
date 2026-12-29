@@ -3,7 +3,7 @@
 id: RTK-1
 title: App shell in the chosen look
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [UI]
 milestone: "0.1"

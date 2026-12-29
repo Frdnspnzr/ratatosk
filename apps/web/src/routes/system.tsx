@@ -3,10 +3,10 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Card,
   Code,
-  Container,
   Group,
   Loader,
   SegmentedControl,
@@ -90,9 +90,9 @@ export function SystemPage() {
   });
 
   return (
-    <Container size="sm" py="md">
+    <Box maw={760}>
       <Stack gap="lg">
-        <Title order={2}>System</Title>
+        <Title order={1}>System</Title>
 
         <Card withBorder padding="lg">
           <Group justify="space-between">
@@ -105,7 +105,7 @@ export function SystemPage() {
               </Text>
             </div>
             {updatingFrom && (
-              <Badge color="blue" variant="light" leftSection={<Loader size={10} color="blue" />}>
+              <Badge variant="light" leftSection={<Loader size={10} />}>
                 {system.isError ? "Restarting …" : "Updating"}
               </Badge>
             )}
@@ -113,7 +113,7 @@ export function SystemPage() {
         </Card>
 
         {system.isError && !updatingFrom && (
-          <Alert color="red" icon={<IconAlertTriangle />} title="Server unreachable">
+          <Alert color="down" icon={<IconAlertTriangle />} title="Server unreachable">
             {String(system.error)}
           </Alert>
         )}
@@ -130,7 +130,7 @@ export function SystemPage() {
           />
         )}
       </Stack>
-    </Container>
+    </Box>
   );
 }
 
@@ -162,7 +162,7 @@ function UpdatesCard({
     );
   }
   if (info.kind === "unreachable") {
-    return <Alert color="orange" icon={<IconAlertTriangle />} title="Updater unreachable" />;
+    return <Alert color="warning" icon={<IconAlertTriangle />} title="Updater unreachable" />;
   }
 
   const { status } = info;
@@ -204,7 +204,7 @@ function UpdatesCard({
         )}
 
         {status.available ? (
-          <Alert color="teal" icon={<IconRocket />} title="New version available">
+          <Alert icon={<IconRocket />} title="New version available">
             <Text size="sm">
               <Code>{status.current?.version}</Code> → <Code>{status.available.version}</Code>
             </Text>
@@ -231,7 +231,7 @@ function UpdatesCard({
 
         {blocked && (
           <Alert
-            color="red"
+            color="down"
             icon={<IconAlertTriangle />}
             title="Update blocked: no valid migration path"
           >
@@ -251,7 +251,7 @@ function UpdatesCard({
 
         {rejected && (
           <Alert
-            color="red"
+            color="down"
             icon={<IconShieldOff />}
             title="Update refused: the image isn't signed by this project"
           >
@@ -268,14 +268,14 @@ function UpdatesCard({
         )}
 
         {verification?.enabled === false && (
-          <Alert color="orange" icon={<IconShieldOff />} title="Signature check is switched off">
+          <Alert color="warning" icon={<IconShieldOff />} title="Signature check is switched off">
             The updater installs whatever it pulls. This is meant for forks and locally built
             images; remove <Code>UPDATER_VERIFY=false</Code> from <Code>.env</Code> otherwise.
           </Alert>
         )}
 
         {status.lastError && status.state === "failed" && !rejected && (
-          <Alert color="red" icon={<IconAlertTriangle />} title="Error">
+          <Alert color="down" icon={<IconAlertTriangle />} title="Error">
             {status.lastError}
           </Alert>
         )}
@@ -399,7 +399,7 @@ function ChangesView({ changes, channel }: { changes: Changes; channel: Channel 
             <Group gap="xs" mb="xs">
               <Title order={5}>{release.name}</Title>
               {release.prerelease && (
-                <Badge size="sm" variant="light" color="grape">
+                <Badge size="sm" variant="light" color="gray">
                   Beta
                 </Badge>
               )}
@@ -516,13 +516,13 @@ function StateBadge({ status }: { status: UpdaterStatus }) {
       return <Badge variant="light">Updating …</Badge>;
     case "failed":
       return (
-        <Badge color="red" variant="light">
+        <Badge color="down" variant="light">
           Error
         </Badge>
       );
     default:
       return status.available ? (
-        <Badge color="teal">Update available</Badge>
+        <Badge>Update available</Badge>
       ) : (
         <Badge color="gray" variant="light">
           Up to date

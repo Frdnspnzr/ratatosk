@@ -8,6 +8,8 @@ const appOrigin = process.env.BB_APP_URL ?? api;
 
 export default defineConfig({
   plugins: [react()],
+  // Never inline fonts as data: URLs: the CSP only allows the app's own files.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     // The server only accepts state-changing requests from APP_URL's origin (ADR 0026), so present

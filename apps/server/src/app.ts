@@ -18,6 +18,7 @@ import type { Today } from "./lib/clock.ts";
 import { type CsrfLog, csrfMiddleware } from "./lib/csrf.ts";
 import type { SecretBox } from "./lib/secret-box.ts";
 import { jsonBody } from "./lib/validate.ts";
+import { probeReportRoutes, probeRoutes } from "./probes/routes.ts";
 import { type UpdaterClient, UpdaterError } from "./system/updater-client.ts";
 import { ensureOwnWorkspace } from "./workspaces/create.ts";
 import { workspaceRoutes } from "./workspaces/routes.ts";
@@ -30,12 +31,16 @@ export interface AppDeps {
   version: string;
   webDist?: string | undefined;
   updater?: UpdaterClient | undefined;
+  /** What probes authenticate with (`PROBE_TOKEN`); without it none can report. */
+  probeToken?: string | undefined;
   /** Encrypts stored credentials (key derived from APP_SECRET). */
   secrets: SecretBox;
   /** For outgoing calls to external services; tests inject a fake. */
   fetch: typeof fetch;
   /** Today's date in the container's time zone; tests pin it. */
   today?: Today | undefined;
+  /** The current time; tests pin it. */
+  now?: (() => Date) | undefined;
   /** Reverse proxies whose `X-Forwarded-For` is believed (`TRUSTED_PROXIES`); default none. */
   proxies?: TrustedProxies | undefined;
   /** Where rejected cross-origin requests are reported (once per distinct origin). */
@@ -60,6 +65,8 @@ export function createApi({
   version,
   log,
   updater,
+  probeToken,
+  now = () => new Date(),
   proxies = trustedProxies([]),
   singlePerson = SINGLE_PERSON_MODE,
 }: AppDeps) {
@@ -205,7 +212,10 @@ export function createApi({
       // The user's own sessions (ADR 0024).
       .route("/account/sessions", sessionRoutes({ db, requireSession }))
       .route("/admin", admin)
+      // Probes report with their own token, not with a session.
+      .route("/probe", probeReportRoutes({ db, token: probeToken, singlePerson, now }))
       .route("/workspaces", workspaceRoutes({ db, appUrl, singlePerson, mw }))
+      .route("/workspaces", probeRoutes({ db, configured: !!probeToken, version, now, mw }))
     // Domain routes: one `.route("/workspaces", …Routes({ db, mw }))` per area, see
     // workspaces/routes.ts for the access checks.
   );
@@ -242,6 +252,7 @@ export function createApp(deps: AppDeps) {
     )
     .use("/api/auth/*", publicLimit)
     .use("/api/invitations/*", publicLimit)
+    .use("/api/probe/*", publicLimit)
     .use("/api/*", generalLimit)
     // Before everything under /api, better-auth's routes included (ADR 0026).
     .use("/api/*", csrfMiddleware({ appUrl: deps.appUrl, log: deps.log }))

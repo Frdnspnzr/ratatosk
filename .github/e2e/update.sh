@@ -16,6 +16,8 @@ APP_URL=http://localhost:3000
 SETUP_TOKEN=e2e-setup-token-e2e-setup-token-1234
 APP_SECRET=e2e-secret-e2e-secret-e2e-secret-e2e
 POSTGRES_PASSWORD=e2e
+PROBE_TOKEN=e2e-probe-token-e2e-probe-token-1234
+PROBE_NAME=e2e-probe
 RATATOSK_IMAGE=ratatosk:e2e
 PUBLISH=3000
 UPDATER_PULL=false
@@ -82,6 +84,12 @@ echo "✓ sign-in works after signing out, a wrong password is refused"
 api GET /admin/system | jq -e '.updater.kind == "ok"' > /dev/null
 echo "✓ app reaches the updater"
 
+# The probe reports from the host's network (ADR 0105); restarted, so it doesn't wait for its turn.
+workspace="$(api GET /me | jq -r '.workspaces[0].id')"
+docker compose restart probe
+wait_for "probe v1 is connected" "curl -fsS -b $jar localhost:3000/api/workspaces/$workspace/probes |
+  jq -e '.probes | length == 1 and .[0].name == \"e2e-probe\" and .[0].connected and .[0].version == \"e2e-v1\" and (.[0].interfaces | length > 0)'"
+
 docker tag ratatosk:e2e-v2 ratatosk:e2e
 api POST /admin/system/check |
   jq -e '.updater.status.available.version == "e2e-v2" and .updater.status.available.migrations.problems == []' > /dev/null
@@ -97,6 +105,10 @@ wait_for "updater replaced itself with v2" \
   "[ \"\$(docker inspect -f '{{.Image}}' \$(docker compose ps -q updater))\" = '$v2' ]"
 wait_for "updater is back and remembers the update" \
   "curl -fsS -b $jar localhost:3000/api/admin/system | jq -e '.updater.kind == \"ok\" and .updater.status.lastUpdate.to == \"e2e-v2\"'"
+
+wait_for "probe was replaced and is connected as v2" \
+  "[ \"\$(docker inspect -f '{{.Image}}' \$(docker compose ps -q probe))\" = '$v2' ] &&
+   curl -fsS -b $jar localhost:3000/api/workspaces/$workspace/probes | jq -e '.probes | length == 1 and .[0].connected and .[0].version == \"e2e-v2\" and .[0].sameVersion'"
 
 # The owner's login survived the update (sessions live in the database).
 api GET /me | jq -e '.user.email == "owner@example.com"' > /dev/null
@@ -120,6 +132,13 @@ docker compose exec -T updater sh -ec '
   dropdb -U app restore_test
 '
 echo "✓ database backup written"
+
+# From here on without a probe: the service is optional, updates must work without it.
+docker compose rm --stop --force probe
+awk '/^  probe:$/ { skip = 1; next } /^[^ ]/ { skip = 0 } !skip' compose.yaml > compose.next
+mv compose.next compose.yaml
+if docker compose config --services | grep -qx probe; then echo "✗ probe still there" >&2; exit 1; fi
+echo "✓ probe removed from compose.yaml"
 
 # Update channels: the dev channel follows the moving tag :edge and pins the exact build.
 docker tag ratatosk:e2e-v3 ratatosk:edge

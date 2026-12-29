@@ -4,7 +4,7 @@ export type SystemInfo = Awaited<
   ReturnType<Awaited<ReturnType<typeof api.admin.system.$get>>["json"]>
 >;
 
-/** Shared by the System page and the update indicator in the header. */
+/** Shared by the System page and the update indicator in the sidebar. */
 export const systemQueryKey = ["admin", "system"] as const;
 
 export async function fetchSystem(): Promise<SystemInfo> {

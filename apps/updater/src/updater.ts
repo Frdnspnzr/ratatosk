@@ -33,6 +33,8 @@ import type { ImageVerifier } from "./verify.ts";
 
 export interface UpdaterOptions {
   appService: string;
+  /** Optional: installations may have removed it or run it elsewhere (ADR 0105). */
+  probeService: string;
   updaterService: string;
   dbService: string;
   dbUser: string;
@@ -253,7 +255,9 @@ export class Updater {
           .removeTag(previousRef)
           .catch((error) => this.#info(`Removing ${previousRef} failed: ${error}`));
       }
-      this.#info("App is healthy, removing unused images");
+      this.#info("App is healthy");
+      await this.#updateProbe();
+      this.#info("Removing unused images");
       await this.#docker.pruneImages().catch((error) => this.#info(`Pruning failed: ${error}`));
       await this.#check({ pull: false });
 
@@ -518,6 +522,22 @@ export class Updater {
       "The new version did not become healthy. The database backup from before the update is " +
         "kept; see the deployment docs for rolling back.",
     );
+  }
+
+  /**
+   * Moves the probe to the version the app now runs. Only after the app is healthy, so a rollback
+   * never has to touch it, and never a reason for the update to fail: the app works without it.
+   */
+  async #updateProbe(): Promise<void> {
+    const { probeService } = this.#options;
+    try {
+      if (!(await this.#docker.hasService(probeService))) return;
+      if (!(await this.#docker.container(probeService))) return;
+      this.#info(`Recreating ${probeService}`);
+      await this.#docker.recreate(probeService);
+    } catch (error) {
+      this.#info(`Updating the probe failed: ${errorMessage(error)}`);
+    }
   }
 
   async #updateSelf(imageId: string): Promise<void> {

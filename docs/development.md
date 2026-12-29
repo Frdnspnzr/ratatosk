@@ -76,8 +76,8 @@ For agents and the Orca review loop, see [agents/ui-review.md](agents/ui-review.
 
 CI runs `check` (with the migration check), `typecheck`, `test`, `build`, and two end-to-end
 tests on every push and PR, as parallel jobs. [`.github/e2e/app.sh`](../.github/e2e/app.sh) starts
-server and updater from the sources (no image; run it locally with `pnpm db:up`) and checks the
-first start: owner sign-up, first workspace, updater reachable.
+server, updater and probe from the sources (no image; run it locally with `pnpm db:up`) and checks the
+first start: owner sign-up, first workspace, updater reachable, probe connected.
 [`.github/e2e/update.sh`](../.github/e2e/update.sh) needs images: `compose.yaml` with image v1,
 update to v2 via the admin API, then to v3 on the Dev channel. Pull requests build only the amd64 images for the end-to-end test; the multi-arch image is
 built and pushed only for `main` and releases, once all jobs are green. Every push to `main`

@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { SINGLE_PERSON_MODE } from "@ratatosk/core";
+import { PROBE_REPORT_SECONDS, SINGLE_PERSON_MODE } from "@ratatosk/core";
 import { count } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -287,6 +287,21 @@ async function waitFor(url: string) {
   fail(`${url} did not come up`);
 }
 
+/** Reports like a probe would, with the data set's networks instead of this machine's. */
+function simulateProbe(serverUrl: string, token: string) {
+  const { probe } = demoDataset({ today: localToday() });
+  const report = () =>
+    fetch(`${serverUrl}/api/probe/report`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ ...probe, version: "demo" }),
+    }).catch(() => {
+      // The API restarts on changes; the next report gets through.
+    });
+  void report();
+  setInterval(report, PROBE_REPORT_SECONDS * 1000);
+}
+
 let pgBin = "";
 
 async function shutdown(code: number) {
@@ -354,6 +369,7 @@ try {
   if (!dbRunning) startPg(pgBin, config.ports.db);
   const databaseUrl = await prepareDatabase(config, appUrl);
   const serverUrl = `http://127.0.0.1:${config.ports.server}`;
+  const probeToken = randomBytes(32).toString("hex");
   run("api", process.execPath, ["--watch", "src/main.ts"], join(root, "apps/server"), {
     DATABASE_URL: databaseUrl,
     APP_URL: appUrl,
@@ -364,9 +380,11 @@ try {
     BACKGROUND_JOBS: "false",
     LOG_LEVEL: process.env.DEMO_LOG_LEVEL ?? "warn",
     UPDATER_URL: "",
+    PROBE_TOKEN: probeToken,
   });
   // The web app only after the API answers, so an open tab doesn't fill the log with proxy errors.
   await waitFor(`${serverUrl}/api/health`);
+  simulateProbe(serverUrl, probeToken);
   run(
     "web",
     process.execPath,
