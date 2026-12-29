@@ -69,8 +69,7 @@ export async function revokeInvitationsOf(
 }
 
 export type AcceptResult =
-  | { ok: true; workspaceId: string }
-  | { ok: false; reason: "invalid" | "email_mismatch" };
+  { ok: true; workspaceId: string } | { ok: false; reason: "invalid" | "email_mismatch" };
 
 /**
  * Consumes the invitation for `user` and makes them a member. The claim is a single
