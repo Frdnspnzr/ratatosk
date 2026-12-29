@@ -267,7 +267,7 @@ jobs:
       # Keep the version in step with the cosign in the Dockerfile (the updater's verifier).
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.6
+          cosign-release: v3.1.7
       # Keyless signature (Sigstore, ADR 0025) of the digest that was just pushed, never of a
       # tag: it covers the multi-arch index, so every tag of this push (`edge`, `sha-…`, `1.2.0`,
       # `latest`, …) points at a signed image. The updater on every installation refuses images
