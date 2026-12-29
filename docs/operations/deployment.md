@@ -306,9 +306,12 @@ why.
   are then Unknown and say so. To allow it:
 
   ```sh
-  echo 'net.ipv4.ping_group_range = 0 2147483647' | sudo tee /etc/sysctl.d/99-ping.conf
+  echo 'net.ipv4.ping_group_range = 0 65535' | sudo tee /etc/sysctl.d/99-ping.conf
   sudo sysctl --system
   ```
+
+  65535 covers the probe's group and also works in an unprivileged LXC container, which refuses
+  larger values (`Invalid argument`) because it has no such group IDs.
 - **Without it:** remove the `probe` service from `compose.yaml` and run
   `docker compose up -d --remove-orphans`. Everything but scanning and checks works; what was checked turns
   Unknown.
