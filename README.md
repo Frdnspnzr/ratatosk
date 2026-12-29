@@ -15,7 +15,7 @@ are being built. What comes next is in [docs/backlog](docs/backlog/README.md), t
 ## Quick start (Docker)
 
 ```sh
-cp .env.example .env    # set APP_URL, APP_SECRET and POSTGRES_PASSWORD
+cp .env.example .env    # set APP_URL, APP_SECRET, POSTGRES_PASSWORD and PROBE_TOKEN
 docker compose up -d
 open http://localhost:3000
 ```
