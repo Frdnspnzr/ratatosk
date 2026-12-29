@@ -13,7 +13,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 
 # --- Tools the updater needs -----------------------------------------------------
-FROM docker:29-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d AS docker-cli
+FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-cli
 # cosign verifies the signature of every image the updater is about to use. Pinned by digest (the
 # multi-arch index of the official image, itself signed by the Sigstore project), not downloaded
 # by a script at build time. ci.yml signs with the same cosign release (cosign-release there).
