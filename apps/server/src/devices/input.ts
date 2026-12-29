@@ -8,8 +8,17 @@ import {
 } from "@ratatosk/core";
 import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { devices, hardware, interfaces, locations, networks } from "../db/schema.ts";
-import { conflict } from "../lib/domain.ts";
+import {
+  checks,
+  clusters,
+  devices,
+  hardware,
+  interfaces,
+  locations,
+  networks,
+  services,
+} from "../db/schema.ts";
+import { conflict, listNames } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import type { Tx } from "../workspaces/create.ts";
 
@@ -25,7 +34,75 @@ export const deviceInput = z.object({
   locationId: z.uuid().nullable().default(null),
   hardwareId: z.uuid().nullable().default(null),
   notes: z.string().trim().max(5000).default(""),
+  runsOnDeviceId: z.uuid().nullable().default(null),
+  runsOnClusterId: z.uuid().nullable().default(null),
+  currentNodeId: z.uuid().nullable().default(null),
 });
+
+type Placement = Pick<
+  z.output<typeof deviceInput>,
+  "form" | "runsOnDeviceId" | "runsOnClusterId" | "currentNodeId"
+>;
+
+/** Where a virtual device runs; anything else runs on nothing. */
+export async function placementOf(
+  tx: Tx,
+  workspaceId: string,
+  input: Placement,
+): Promise<Omit<Placement, "form">> {
+  if (input.form !== "virtual") {
+    return { runsOnDeviceId: null, runsOnClusterId: null, currentNodeId: null };
+  }
+  const { runsOnDeviceId, runsOnClusterId } = input;
+  if (runsOnDeviceId && runsOnClusterId) {
+    throw conflict("two_places", "It runs on a server or on a cluster, not both.");
+  }
+  if (runsOnDeviceId) {
+    const host = await findInWorkspace(tx, devices, workspaceId, runsOnDeviceId, "Device");
+    if (!host.roles.includes("server")) {
+      throw conflict("role_missing", `${host.name} needs the role server to run devices.`);
+    }
+  }
+  if (runsOnClusterId) {
+    await findInWorkspace(tx, clusters, workspaceId, runsOnClusterId, "Cluster");
+  }
+  let currentNodeId = runsOnClusterId ? input.currentNodeId : null;
+  if (currentNodeId) {
+    const node = await findInWorkspace(tx, devices, workspaceId, currentNodeId, "Device");
+    if (node.nodeOfId !== runsOnClusterId) currentNodeId = null;
+  }
+  return { runsOnDeviceId, runsOnClusterId, currentNodeId };
+}
+
+/** A role stays while something needs it. */
+export async function assertRolesFree(
+  tx: Tx,
+  device: typeof devices.$inferSelect,
+  roles: readonly string[],
+) {
+  const refuse = (why: string) => conflict("role_in_use", why);
+  if (!roles.includes("server")) {
+    if (device.nodeOfId) throw refuse("It is a cluster node, so it stays a server.");
+    const guests = await tx
+      .select({ name: devices.name })
+      .from(devices)
+      .where(eq(devices.runsOnDeviceId, device.id));
+    const hosted = await tx
+      .select({ name: services.name })
+      .from(services)
+      .where(eq(services.hostId, device.id));
+    const used = [...guests, ...hosted].map((row) => row.name);
+    if (used.length > 0) throw refuse(`${listNames(used)} run on it, so it stays a server.`);
+  }
+  if (roles.length === 1 && roles[0] === "client") {
+    const [check] = await tx
+      .select({ id: checks.id })
+      .from(checks)
+      .where(eq(checks.deviceId, device.id))
+      .limit(1);
+    if (check) throw refuse("It has checks, and a device that is only a client is not monitored.");
+  }
+}
 
 const ipAddress = z.string().transform((value, context) => {
   const ip = normalizeIp(value);

@@ -4,15 +4,18 @@
  * - Platform tables (users, auth, workspaces, invitations) come first, domain tables after them.
  */
 import {
+  type CheckConfig,
   DEVICE_FORMS,
   DEVICE_ROLES,
   HARDWARE_CONDITIONS,
   type InterfaceAddress,
   NETWORK_KINDS,
   type ProbeInterface,
+  STATUSES,
 } from "@ratatosk/core";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   date,
@@ -245,6 +248,7 @@ export const probes = pgTable(
     interfaces: jsonb().$type<ProbeInterface[]>().notNull(),
     /** False for probes of a version that can't scan yet. */
     canScan: boolean().notNull().default(false),
+    canCheck: boolean().notNull().default(false),
     /** Start of the current connection, or of the last one. */
     connectedSince: timestamp({ withTimezone: true }).notNull(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull(),
@@ -300,6 +304,21 @@ export const hardware = pgTable(
   (t) => [index().on(t.workspaceId)],
 );
 
+/** Servers that run virtual devices together (GLOSSARY.md). */
+export const clusters = pgTable(
+  "clusters",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    notes: freeText(),
+    paused: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
 export const deviceForm = pgEnum("device_form", DEVICE_FORMS);
 export const deviceRole = pgEnum("device_role", DEVICE_ROLES);
 
@@ -314,6 +333,14 @@ export const devices = pgTable(
     locationId: uuid().references(() => locations.id),
     hardwareId: uuid().references(() => hardware.id, { onDelete: "set null" }),
     notes: freeText(),
+    /** The cluster this server is a node of. */
+    nodeOfId: uuid().references(() => clusters.id, { onDelete: "set null" }),
+    /** A virtual device runs on a server or on a cluster, not both. */
+    runsOnDeviceId: uuid().references((): AnyPgColumn => devices.id),
+    runsOnClusterId: uuid().references(() => clusters.id),
+    /** The node of `runsOnClusterId` it is on right now; information only. */
+    currentNodeId: uuid().references((): AnyPgColumn => devices.id, { onDelete: "set null" }),
+    paused: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -408,4 +435,70 @@ export const discoveredHosts = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [uniqueIndex().on(t.workspaceId, t.mac)],
+);
+
+/** Software somebody cares about. It runs in a host or in another service, never both. */
+export const services = pgTable(
+  "services",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    hostId: uuid().references(() => devices.id),
+    parentId: uuid().references((): AnyPgColumn => services.id),
+    /** Information only. */
+    managedById: uuid().references((): AnyPgColumn => services.id, { onDelete: "set null" }),
+    urls: text().array().notNull(),
+    notes: freeText(),
+    paused: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+export const status = pgEnum("status", STATUSES);
+
+/** A question asked regularly about one device or one service (ADR 0108). */
+export const checks = pgTable(
+  "checks",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    deviceId: uuid().references(() => devices.id, { onDelete: "cascade" }),
+    serviceId: uuid().references(() => services.id, { onDelete: "cascade" }),
+    /** Null: the workspace's first probe that can. */
+    probeId: uuid().references(() => probes.id, { onDelete: "set null" }),
+    config: jsonb().$type<CheckConfig>().notNull(),
+    intervalSeconds: integer().notNull(),
+    /** As judged (`judgeResult`); only `ok`, `warning`, `down` and `unknown`. */
+    state: status(),
+    failures: integer().notNull().default(0),
+    message: freeText(),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** The status each thing had when it was last computed, to tell changes. */
+export const thingStatuses = pgTable("thing_statuses", {
+  thingId: uuid().primaryKey(),
+  workspaceId: workspaceId(),
+  status: status(),
+});
+
+/** Every change of status, kept forever. The thing may be gone, so its name is copied. */
+export const statusEvents = pgTable(
+  "status_events",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    thingId: uuid().notNull(),
+    thingName: text().notNull(),
+    from: status(),
+    to: status(),
+    at: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.workspaceId, t.at)],
 );

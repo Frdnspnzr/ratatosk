@@ -3,7 +3,7 @@
 id: RTK-13
 title: Status with causes
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Monitoring]
 milestone: "0.3"

@@ -2,7 +2,14 @@
 
 import { Spotlight, spotlight } from "@mantine/spotlight";
 import { searchEntries } from "@ratatosk/core";
-import { IconReceipt2, IconSearch, IconServer2, IconTopologyStar3 } from "@tabler/icons-react";
+import {
+  IconBox,
+  IconCpu,
+  IconReceipt2,
+  IconSearch,
+  IconServer2,
+  IconTopologyStar3,
+} from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -30,6 +37,18 @@ function entries(inventory: Inventory) {
       name: network.name,
       terms: network.ranges,
     })),
+    ...inventory.services.map((service) => ({
+      id: service.id,
+      kind: "service" as const,
+      name: service.name,
+      terms: service.urls,
+    })),
+    ...inventory.clusters.map((cluster) => ({
+      id: cluster.id,
+      kind: "cluster" as const,
+      name: cluster.name,
+      terms: [],
+    })),
     ...inventory.hardware.map((item) => ({
       id: item.id,
       kind: "hardware" as const,
@@ -43,6 +62,8 @@ const KINDS = {
   device: { label: "Device", icon: IconServer2 },
   network: { label: "Network", icon: IconTopologyStar3 },
   hardware: { label: "Hardware", icon: IconReceipt2 },
+  service: { label: "Service", icon: IconBox },
+  cluster: { label: "Cluster", icon: IconCpu },
 } as const;
 
 export function Search({ workspaceId }: { workspaceId: string }) {
@@ -62,6 +83,13 @@ export function Search({ workspaceId }: { workspaceId: string }) {
         to: "/workspaces/$workspaceId/networks/$networkId",
         params: { workspaceId, networkId: id },
       });
+    } else if (kind === "service") {
+      navigate({
+        to: "/workspaces/$workspaceId/services/$serviceId",
+        params: { workspaceId, serviceId: id },
+      });
+    } else if (kind === "cluster") {
+      navigate({ to: "/workspaces/$workspaceId/clusters", params: { workspaceId } });
     } else {
       navigate({
         to: "/workspaces/$workspaceId/hardware/$hardwareId",

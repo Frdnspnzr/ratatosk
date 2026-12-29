@@ -299,9 +299,19 @@ why.
 - **Scanning:** **Discovery → Scan now** lets it ask every address of the networks it is in (by ARP,
   a /22 at most) who is there. Nothing is scanned on its own. It needs Linux and no privileges
   ([ADR 0107](../adr/0107-scanning-by-arp-without-privileges.md)).
+- **Checks:** the probe runs every ping, TCP and HTTP check
+  ([ADR 0108](../adr/0108-checks-run-by-the-probe.md)), so it has to reach what is checked.
+- **Ping may need one setting on the probe's host.** The probe has no privileges, so the host's
+  `net.ipv4.ping_group_range` has to include its user; some hosts allow nobody (`1 0`). Ping checks
+  are then Unknown and say so. To allow it:
+
+  ```sh
+  echo 'net.ipv4.ping_group_range = 0 2147483647' | sudo tee /etc/sysctl.d/99-ping.conf
+  sudo sysctl --system
+  ```
 - **Without it:** remove the `probe` service from `compose.yaml` and run
-  `docker compose up -d --remove-orphans`. Everything but scanning and checks from inside your network
-  works.
+  `docker compose up -d --remove-orphans`. Everything but scanning and checks works; what was checked turns
+  Unknown.
 - **On another machine**, for a network the app's host is not in, use a `compose.yaml` with only this:
 
   ```yaml

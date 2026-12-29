@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { PROBE_REPORT_SECONDS, SINGLE_PERSON_MODE } from "@ratatosk/core";
+import { PROBE_REPORT_SECONDS, type ProbeCheck, SINGLE_PERSON_MODE } from "@ratatosk/core";
 import { count } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -28,7 +28,7 @@ import { runMigrations } from "../db/migrate.ts";
 import { users } from "../db/schema.ts";
 import { localToday } from "../lib/clock.ts";
 import { SecretBox } from "../lib/secret-box.ts";
-import { DEMO_LOGIN, demoDataset } from "./dataset.ts";
+import { DEMO_LOGIN, demoAnswer, demoDataset } from "./dataset.ts";
 import { InProcessClient, seedDemo } from "./seed.ts";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -289,7 +289,8 @@ async function waitFor(url: string) {
 
 /** Reports like a probe would, with the data set's networks instead of this machine's. */
 function simulateProbe(serverUrl: string, token: string) {
-  const { probe, scan } = demoDataset({ today: localToday() });
+  const dataset = demoDataset({ today: localToday() });
+  const { probe, scan } = dataset;
   const post = (path: string, body: unknown) =>
     fetch(`${serverUrl}/api/probe/${path}`, {
       method: "POST",
@@ -298,8 +299,19 @@ function simulateProbe(serverUrl: string, token: string) {
     });
   const report = async () => {
     try {
-      const res = await post("report", { ...probe, version: "demo", canScan: true });
-      const answer = (await res.json()) as { scan?: { id: string } };
+      const res = await post("report", {
+        ...probe,
+        version: "demo",
+        canScan: true,
+        canCheck: true,
+      });
+      const answer = (await res.json()) as { scan?: { id: string }; checks?: ProbeCheck[] };
+      // Checks added by hand in the demo succeed.
+      const results = (answer.checks ?? []).map(({ id, config }) => ({
+        id,
+        ...(demoAnswer(dataset, config) ?? { outcome: "ok", message: "" }),
+      }));
+      if (results.length > 0) await post("results", { results });
       if (answer.scan) {
         await post(`scans/${answer.scan.id}`, { name: probe.name, hosts: scan.hosts });
       }

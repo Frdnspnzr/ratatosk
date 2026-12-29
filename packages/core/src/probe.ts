@@ -21,6 +21,8 @@ export interface ProbeReport {
   interfaces: ProbeInterface[];
   /** Missing from probes of older versions, which can't scan. */
   canScan?: boolean;
+  /** Missing from probes of older versions, which can't run checks. */
+  canCheck?: boolean;
 }
 
 export function isProbeConnected(lastSeenAt: Date, now: Date): boolean {

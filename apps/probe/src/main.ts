@@ -1,8 +1,9 @@
 import { hostname, networkInterfaces } from "node:os";
+import { runCheck } from "./checks.ts";
 import { reportedInterfaces } from "./interfaces.ts";
 import { Probe } from "./probe.ts";
 import { scan } from "./scan.ts";
-import { systemScanDeps } from "./system.ts";
+import { systemCheckDeps, systemScanDeps } from "./system.ts";
 
 const env = process.env;
 const token = env.PROBE_TOKEN;
@@ -18,6 +19,7 @@ const probe = new Probe({
   fetch: globalThis.fetch,
   log: (message) => console.log(message),
   scan: (ranges) => scan(ranges, systemScanDeps),
+  check: ({ config }) => runCheck(config, systemCheckDeps),
 });
 console.log(`Ratatosk probe ${version} "${name}" reports to ${appUrl}`);
 

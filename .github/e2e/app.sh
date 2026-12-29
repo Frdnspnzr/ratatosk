@@ -111,6 +111,21 @@ curl -fsS -b "$jar" -X POST -H "origin: $base" "$base/api/workspaces/$workspace/
 wait_for "the probe scans its network" "curl -fsS -b $jar $base/api/workspaces/$workspace/discovery |
   jq -e '.scans[0].status == \"done\" and (.hosts | length) > 0'"
 
+# Checks (ADR 0108): the probe runs them and the status follows.
+api() { curl -fsS -b "$jar" -H "origin: $base" -H 'content-type: application/json' "$@"; }
+server=$(api -d '{"name":"e2e-server","form":"physical","roles":["server"]}' \
+  "$base/api/workspaces/$workspace/devices" | jq -r .id)
+for config in '{"type":"ping","host":"127.0.0.1"}' \
+  "{\"type\":\"tcp\",\"host\":\"127.0.0.1\",\"port\":$port}" \
+  "{\"type\":\"http\",\"url\":\"$base/api/health\"}"; do
+  api -d "{\"deviceId\":\"$server\",\"intervalSeconds\":10,\"config\":$config}" \
+    "$base/api/workspaces/$workspace/checks" > /dev/null
+done
+wait_for "ping, TCP and HTTP checks succeed" "curl -fsS -b $jar $base/api/workspaces/$workspace/inventory |
+  jq -e '.checks | length == 3 and all(.state == \"ok\")'"
+wait_for "the checked device is OK" "curl -fsS -b $jar $base/api/workspaces/$workspace/status |
+  jq -e '.things[\"$server\"].status == \"ok\"'"
+
 # State-changing requests only from the app's own origin (ADR 0026), over a real HTTP connection
 # with the owner's cookie. The route is harmless: an unknown invitation answers 404 once the guard
 # lets the request through.

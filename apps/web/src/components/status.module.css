@@ -1,0 +1,65 @@
+/* Status is never color alone: every one has its own shape (docs/design.md). */
+.mark {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+}
+
+.ok {
+  border-radius: 50%;
+  background: var(--mantine-color-ok-6);
+}
+
+.warning {
+  background: var(--mantine-color-warning-6);
+}
+
+.down {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: var(--mantine-color-down-6);
+  box-shadow: 0 0 8px var(--mantine-color-down-6);
+}
+
+.affected {
+  border: 2px dashed var(--mantine-color-affected-6);
+  border-radius: 50%;
+}
+
+.unknown {
+  border: 2px solid var(--mantine-color-unknown-6);
+  border-radius: 50%;
+}
+
+.paused {
+  border-inline: 3px solid var(--mantine-color-unknown-6);
+  width: 9px;
+}
+
+.chip {
+  border: 1px solid var(--mantine-color-dark-4);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-dark-5);
+  padding: 6px 12px;
+  transition: opacity 120ms;
+}
+
+.chip[data-status="down"] {
+  border-color: var(--mantine-color-down-6);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--mantine-color-down-6) 45%, transparent);
+}
+
+.chip[data-status="affected"] {
+  border-style: dashed;
+  border-color: var(--mantine-color-affected-6);
+}
+
+.chip[data-dimmed] {
+  opacity: 0.3;
+}
+
+.chip[aria-pressed="true"] {
+  outline: 2px solid var(--mantine-color-iris-6);
+}

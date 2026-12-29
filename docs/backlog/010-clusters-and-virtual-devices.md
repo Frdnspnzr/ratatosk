@@ -3,7 +3,7 @@
 id: RTK-10
 title: Clusters and virtual devices
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Devices]
 milestone: "0.3"

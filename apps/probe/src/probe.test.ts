@@ -64,7 +64,7 @@ describe("Probe", () => {
       method: "POST",
       redirect: "error",
       headers: { authorization: "Bearer secret" },
-      body: JSON.stringify({ ...report, canScan: false }),
+      body: JSON.stringify({ ...report, canScan: false, canCheck: false }),
     });
     expect(log).toEqual(["Connected to https://ratatosk.example.com/"]);
   });
