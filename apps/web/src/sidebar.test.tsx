@@ -15,7 +15,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-let instanceRole: "owner" | "user" = "owner";
+let instanceRole: "owner" | "member" = "owner";
 
 /** Single-person mode with one workspace, and an updater that isn't set up. */
 const fakeFetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -93,7 +93,7 @@ describe("app shell", () => {
     expect(screen.getByRole("link", { name: /System/ })).toBeTruthy();
 
     cleanup();
-    instanceRole = "user";
+    instanceRole = "member";
     queryClient.clear();
     await open("/workspaces/w1/settings");
     expect(await screen.findByRole("link", { name: /Account & security/ })).toBeTruthy();
