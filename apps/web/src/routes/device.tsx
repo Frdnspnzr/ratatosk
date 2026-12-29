@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { ChecksCard } from "../components/checks.tsx";
 import { DeviceModal } from "../components/device-form.tsx";
 import { InterfaceModal } from "../components/interface-form.tsx";
+import { MetricsCard } from "../components/metrics.tsx";
 import { ServiceModal, ServiceTree } from "../components/services.tsx";
 import { PauseButton, ThingStatusLine } from "../components/status.tsx";
 import {
@@ -30,7 +31,13 @@ import {
   useWorkspaceId,
   warningsOf,
 } from "../inventory.ts";
-import { DEVICE_ROLE_LABELS, FORM_LABELS, METHOD_LABELS } from "../labels.ts";
+import {
+  DEVICE_ROLE_LABELS,
+  FORM_LABELS,
+  METHOD_LABELS,
+  OBJECT_KIND_LABELS,
+  OBJECT_STATE_LABELS,
+} from "../labels.ts";
 
 export function DevicePage() {
   const { deviceId } = useParams({ strict: false }) as { deviceId: string };
@@ -93,6 +100,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
       </Group>
       <ThingStatusLine id={device.id} />
       <Placement inventory={inventory} device={device} />
+      <Sources device={device} />
 
       <Card withBorder padding="lg">
         <Stack gap="md">
@@ -129,6 +137,11 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
             .map((host) => ({ type: "ping" as const, host }))}
         />
       )}
+
+      {!(device.roles.length === 1 && device.roles[0] === "client") &&
+        (device.roles.includes("server") || device.sources.length > 0) && (
+          <MetricsCard deviceId={device.id} />
+        )}
 
       {device.roles.map((role) => (
         <Card key={role} withBorder padding="lg">
@@ -231,6 +244,27 @@ function DeviceAnchor({ device }: { device: Device }) {
   );
 }
 
+/** Which sources know the device, what they call it and what they find wrong. */
+function Sources({ device }: { device: Device }) {
+  if (device.sources.length === 0) return null;
+  return (
+    <Stack gap={2}>
+      {device.sources.map((source) => (
+        <Text key={source.objectId} size="sm" c="dimmed">
+          {OBJECT_KIND_LABELS[source.kind]} “{source.name}” in {source.sourceName}
+          {" · "}
+          {source.gone ? "Gone" : source.state ? OBJECT_STATE_LABELS[source.state] : "Known"}
+        </Text>
+      ))}
+      {device.problems.map((problem) => (
+        <Text key={problem} size="sm">
+          {problem}
+        </Text>
+      ))}
+    </Stack>
+  );
+}
+
 /** What a device is part of: the cluster it is a node of, or where it runs. */
 function Placement({ inventory, device }: { inventory: Inventory; device: Device }) {
   const cluster = inventory.clusters.find(
@@ -253,6 +287,11 @@ function Placement({ inventory, device }: { inventory: Inventory; device: Device
           </Text>
           <DeviceAnchor device={node} />
         </>
+      )}
+      {(device.placementFrom ?? device.nodeFrom) && (
+        <Text size="xs" c="dimmed">
+          from {device.placementFrom ?? device.nodeFrom}
+        </Text>
       )}
     </Group>
   );
@@ -347,13 +386,15 @@ function InterfaceRow({
             {[entry.name, entry.hostname, entry.gateway && "Gateway"].filter(Boolean).join(" · ")}
           </Text>
         </Group>
-        {entry.addresses.map(({ address, method }) => (
+        {entry.addresses.map(({ address, method, source, gone }) => (
           <Group key={address} gap="xs">
             <Text size="sm" ff="monospace">
               {address}
             </Text>
             <Text size="xs" c="dimmed">
               {METHOD_LABELS[method]}
+              {source && ` · from ${source}`}
+              {gone && " · gone"}
             </Text>
             {warnings
               .filter((w) => w.address === address)

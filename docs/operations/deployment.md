@@ -289,6 +289,12 @@ docker compose up -d
 
 Everything else is configured in the UI.
 
+## Integrations
+
+Sources (Proxmox VE, AdGuard Home) are set up in the app under **Integrations**. The **app**
+container reads them, so it has to reach them. What each needs:
+[domain/integrations.md](../domain/integrations.md).
+
 ## Probe
 
 The `probe` service sits in the host's network, where it can see what the app can't

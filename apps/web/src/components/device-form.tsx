@@ -111,9 +111,13 @@ export function DeviceModal({
         value={name}
         onChange={(e) => setName(e.currentTarget.value)}
       />
-      <Input.Wrapper label="Form">
+      <Input.Wrapper
+        label="Form"
+        description={device?.placementFrom && `Where it runs comes from ${device.placementFrom}.`}
+      >
         <SegmentedControl
           fullWidth
+          disabled={!!device?.placementFrom}
           data={options(FORM_LABELS)}
           value={form}
           onChange={(value) => setForm(value as DeviceForm)}
@@ -123,6 +127,7 @@ export function DeviceModal({
         <Select
           label="Runs on"
           clearable
+          disabled={!!device?.placementFrom}
           data={[
             {
               group: "Clusters",
@@ -144,6 +149,7 @@ export function DeviceModal({
           label="Current node"
           description="For information, if you know it"
           clearable
+          disabled={!!device?.placementFrom}
           data={nodes.map((n) => ({ value: n.id, label: n.name }))}
           value={currentNodeId}
           onChange={setCurrentNodeId}

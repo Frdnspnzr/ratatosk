@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { fakeConnector } from "../sources/fake.ts";
 import { createTestApp, createTestDatabase, TEST_SETUP_TOKEN } from "../test/harness.ts";
 import { demoDataset } from "./dataset.ts";
 import { seedDemo } from "./seed.ts";
@@ -21,8 +22,9 @@ describe("seedDemo", () => {
   afterAll(() => database?.close());
 
   it("loads the data set through the API", async () => {
-    const { client } = createTestApp(database.db, { today: () => TODAY });
     const dataset = demoDataset({ today: TODAY });
+    const connector = fakeConnector(dataset.infrastructure);
+    const { client } = createTestApp(database.db, { today: () => TODAY, deps: { connector } });
     // Explicit: the test app shares workspaces, whatever mode the app is in.
     expect(
       await seedDemo({
@@ -54,8 +56,12 @@ describe("seedDemo", () => {
   });
 
   it("loads only the owner and the main workspace in single-person mode", async () => {
-    const { client } = createTestApp(database.db, { today: () => TODAY, singlePerson: true });
     const dataset = demoDataset({ today: TODAY });
+    const { client } = createTestApp(database.db, {
+      today: () => TODAY,
+      singlePerson: true,
+      deps: { connector: fakeConnector(dataset.infrastructure) },
+    });
     expect(
       await seedDemo({
         setupToken: TEST_SETUP_TOKEN,
@@ -94,5 +100,15 @@ describe("seedDemo", () => {
     };
     expect(hosts.filter((h) => !h.deviceId && !h.ignored)).toHaveLength(3);
     expect(hosts.filter((h) => h.ignored)).toHaveLength(1);
+
+    const { objects } = (await (await owner.get(`${base}/source-objects`)).json()) as {
+      objects: { name: string; deviceId: string | null; clusterId: string | null }[];
+    };
+    expect(
+      objects
+        .filter((o) => !o.deviceId && !o.clusterId)
+        .map((o) => o.name)
+        .sort(),
+    ).toEqual(["dns", "doorbell", "windows-test"]);
   });
 });

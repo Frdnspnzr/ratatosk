@@ -35,6 +35,16 @@ export interface InterfaceAddress {
   method: AddressMethod;
 }
 
+/** An address as shown: entered by someone, delivered by a source, or both. */
+export interface ShownAddress extends InterfaceAddress {
+  /** The source that delivers it. */
+  source?: string;
+  /** Only the source says so: it can't be changed here. */
+  delivered?: boolean;
+  /** The source no longer has it. */
+  gone?: boolean;
+}
+
 /** Created for every new workspace. */
 export const DEFAULT_LOCATION_NAME = "Home";
 export const INTERNET_NETWORK_NAME = "Internet";

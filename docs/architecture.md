@@ -65,6 +65,8 @@ apps/
       clusters/ services/ checks/
                      changes; checks/probe.ts is the probe's side of checks (ADR 0108)
       monitoring/    status of everything, its history, pausing (ADR 0104)
+      sources/       sources, their objects, assignment and metric history (ADR 0109)
+      integrations/  reading Proxmox VE and AdGuard Home; certificate pinning
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner
@@ -102,8 +104,8 @@ docs/                you are here
 - The server only talks to the updater over HTTP (`system/updater-client.ts`) and imports its
   types and token derivation; it never touches Docker.
 - The probe only talks to the app's `/api/probe/*` and imports nothing but types from `packages/core`.
-- Integrations (`integrations/*`, one directory per external service) take an injected `fetch`
-  and know nothing about the database; routes or jobs orchestrate them.
+- Integrations (`apps/server/src/integrations/*`, one directory per external service) take an
+  injected `fetch` and know nothing about the database; `sources/` orchestrates them.
 
 ## Runtime
 

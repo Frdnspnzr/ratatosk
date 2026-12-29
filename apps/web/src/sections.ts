@@ -139,10 +139,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "integrations",
         label: "Integrations",
         icon: IconPlugConnected,
-        planned: {
-          text: "Sources Ratatosk reads from: Proxmox VE, AdGuard Home, Hetzner and Healthchecks.",
-          milestone: "0.4",
-        },
       },
       { path: "settings", label: "Settings", icon: IconSettings },
     ],

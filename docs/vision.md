@@ -42,7 +42,7 @@ updated as work lands; the plan is in the [backlog](backlog/README.md).
 | R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Done          |
 | R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Done          |
 | R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Done          |
-| R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Planned (0.4) |
+| R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Done          |
 | R10 | Physical connections, cable or wireless, without ports; the way from a device to the internet.                                                | Planned (0.5) |
 | R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Planned (0.6) |
 | R12 | Domains are monitored against where they should point, including "wherever this service runs".                                                | Planned (0.7) |

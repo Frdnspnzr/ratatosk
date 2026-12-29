@@ -44,7 +44,10 @@ export function InterfaceModal({
   const [gateway, setGateway] = useState(entry?.gateway ?? false);
   // The key keeps the inputs of a row together when one above it is removed.
   const [addresses, setAddresses] = useState(
-    (entry?.addresses ?? [{ address: "", method: "static" as const }]).map((a) => ({
+    // What only a source says isn't entered here, and so isn't saved either.
+    (
+      entry?.addresses.filter((a) => !a.delivered) ?? [{ address: "", method: "static" as const }]
+    ).map((a) => ({
       ...a,
       key: crypto.randomUUID(),
     })),

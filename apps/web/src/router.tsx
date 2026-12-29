@@ -32,6 +32,7 @@ import { DevicePage } from "./routes/device.tsx";
 import { DevicesPage } from "./routes/devices.tsx";
 import { DiscoveryPage } from "./routes/discovery.tsx";
 import { HardwareItemPage, HardwarePage } from "./routes/hardware.tsx";
+import { IntegrationsPage } from "./routes/integrations.tsx";
 import { InvitePage } from "./routes/invite.tsx";
 import { LocationsPage } from "./routes/locations.tsx";
 import { MembersPage } from "./routes/members.tsx";
@@ -311,6 +312,12 @@ const serviceRoute = createRoute({
   component: ServicePage,
 });
 
+const integrationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/integrations",
+  component: IntegrationsPage,
+});
+
 /** Areas that aren't built yet (sections.ts). A finished area gets its own route, which wins. */
 const plannedRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -372,6 +379,7 @@ export const router = createRouter({
         clustersRoute,
         servicesRoute,
         serviceRoute,
+        integrationsRoute,
         plannedRoute,
       ]),
       accountSettingsRoute,

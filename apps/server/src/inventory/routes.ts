@@ -22,18 +22,36 @@ import {
 import { deviceRoutes } from "../devices/routes.ts";
 import { discoveryRoutes } from "../discovery/routes.ts";
 import { hardwareRoutes } from "../hardware/routes.ts";
+import type { SecretBox } from "../lib/secret-box.ts";
 import { locationRoutes } from "../locations/routes.ts";
 import { monitoringRoutes } from "../monitoring/routes.ts";
 import { networkRoutes } from "../networks/routes.ts";
 import { serviceRoutes } from "../services/routes.ts";
+import type { SourceConnector } from "../sources/connect.ts";
+import {
+  assignedTo,
+  deliveredNodeOf,
+  deliveredPlacement,
+  findings,
+  isCurrent,
+  loadObjects,
+  loadSettings,
+  shownAddresses,
+} from "../sources/objects.ts";
+import { sourceRoutes } from "../sources/routes.ts";
+import type { Tx } from "../workspaces/create.ts";
 
 export function inventoryRoutes({
   db,
   now,
   mw,
+  secrets,
+  connector,
 }: {
   db: Database;
   now: () => Date;
+  secrets: SecretBox;
+  connector: SourceConnector;
   mw: ReturnType<typeof authMiddleware>;
 }) {
   return new Hono<SessionEnv>()
@@ -50,6 +68,8 @@ export function inventoryRoutes({
         clusterRows,
         serviceRows,
         checkRows,
+        objects,
+        metricRows,
       ] = await Promise.all([
         db
           .select({ id: locations.id, name: locations.name })
@@ -148,13 +168,42 @@ export function inventoryRoutes({
           .from(checks)
           .where(eq(checks.workspaceId, id))
           .orderBy(asc(checks.createdAt), asc(checks.id)),
+        loadObjects(db as unknown as Tx, id),
+        loadSettings(db as unknown as Tx, id),
       ]);
       return c.json({
         locations: locationRows,
         networks: networkRows,
         devices: deviceRows.map((device) => ({
           ...device,
-          interfaces: interfaceRows.filter((entry) => entry.deviceId === device.id),
+          interfaces: interfaceRows
+            .filter((entry) => entry.deviceId === device.id)
+            .map((entry) => ({
+              ...entry,
+              addresses: shownAddresses(
+                entry,
+                networkRows.find((n) => n.id === entry.networkId)?.ranges ?? [],
+                objects,
+              ),
+            })),
+          sources: assignedTo(objects, device.id).map((object) => ({
+            objectId: object.id,
+            sourceName: object.source.name,
+            kind: object.kind,
+            name: object.name,
+            state: isCurrent(object, at) ? object.state : ("unknown" as const),
+            gone: object.goneAt !== null,
+          })),
+          /** What sources find wrong with it. */
+          problems: findings(device.id, objects, metricRows, at)
+            .filter((finding) => finding.state !== "ok")
+            .map((finding) => finding.message),
+          /** The source that says where it runs, or which cluster it is a node of. */
+          placementFrom:
+            device.form === "virtual"
+              ? (deliveredPlacement(device.id, objects)?.source ?? null)
+              : null,
+          nodeFrom: deliveredNodeOf(device.id, objects)?.source ?? null,
         })),
         hardware: hardwareRows,
         clusters: clusterRows,
@@ -180,5 +229,6 @@ export function inventoryRoutes({
     .route("/", clusterRoutes({ db, mw }))
     .route("/", serviceRoutes({ db, mw }))
     .route("/", checkRoutes({ db, mw }))
-    .route("/", monitoringRoutes({ db, now, mw }));
+    .route("/", monitoringRoutes({ db, now, mw }))
+    .route("/", sourceRoutes({ db, now, mw, secrets, connector }));
 }

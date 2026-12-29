@@ -3,7 +3,7 @@
 id: RTK-18
 title: AdGuard Home
 type: Feature
-status: Backlog
+status: Implemented
 priority: medium
 labels: [Integrations, Networks]
 milestone: "0.4"

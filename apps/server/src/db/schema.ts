@@ -9,8 +9,13 @@ import {
   DEVICE_ROLES,
   HARDWARE_CONDITIONS,
   type InterfaceAddress,
+  METRICS,
   NETWORK_KINDS,
+  type ObjectState,
   type ProbeInterface,
+  SOURCE_KINDS,
+  SOURCE_OBJECT_KINDS,
+  type SourceObjectData,
   STATUSES,
 } from "@ratatosk/core";
 import { sql } from "drizzle-orm";
@@ -25,6 +30,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -501,4 +507,111 @@ export const statusEvents = pgTable(
     at: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index().on(t.workspaceId, t.at)],
+);
+
+export const sourceKind = pgEnum("source_kind", SOURCE_KINDS);
+
+/** A configured integration (GLOSSARY.md): where to read and with which credential. */
+export const sources = pgTable(
+  "sources",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    kind: sourceKind().notNull(),
+    name: text().notNull(),
+    url: text().notNull(),
+    /** Proxmox: the token id. AdGuard Home: the user name. */
+    username: text().notNull(),
+    /** Token secret or password, sealed with `SecretBox`. Never sent to a browser. */
+    secret: text().notNull(),
+    /** SHA-256 of the certificate to accept; null: it has to be valid. */
+    fingerprint: text(),
+    /** What the last successful read pointed out. */
+    warnings: text().array().notNull().default(sql`'{}'`),
+    /** Why the last read failed; empty after a successful one. */
+    error: freeText(),
+    lastSuccessAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+export const sourceObjectKind = pgEnum("source_object_kind", SOURCE_OBJECT_KINDS);
+
+/** What a source has found. Kept when it disappears there (`goneAt`). */
+export const sourceObjects = pgTable(
+  "source_objects",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    sourceId: uuid()
+      .notNull()
+      .references(() => sources.id, { onDelete: "cascade" }),
+    externalId: text().notNull(),
+    kind: sourceObjectKind().notNull(),
+    name: text().notNull(),
+    state: text().$type<ObjectState>(),
+    data: jsonb().$type<SourceObjectData>().notNull(),
+    /** What it is assigned to. Leases aren't assigned: their MAC address says whose they are. */
+    deviceId: uuid().references(() => devices.id, { onDelete: "set null" }),
+    clusterId: uuid().references(() => clusters.id, { onDelete: "set null" }),
+    ignored: boolean().notNull().default(false),
+    goneAt: timestamp({ withTimezone: true }),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex().on(t.sourceId, t.externalId),
+    index().on(t.workspaceId),
+    index().on(t.deviceId),
+  ],
+);
+
+export const metric = pgEnum("metric", METRICS);
+
+const metricOwner = () => ({
+  workspaceId: workspaceId(),
+  deviceId: uuid()
+    .notNull()
+    .references(() => devices.id, { onDelete: "cascade" }),
+  metric: metric().notNull(),
+});
+
+/** What the user chose about one metric of a device; without a row, the defaults apply. */
+export const metricSettings = pgTable(
+  "metric_settings",
+  {
+    ...metricOwner(),
+    sourceObjectId: uuid().references(() => sourceObjects.id, { onDelete: "set null" }),
+    /** Percent; null: don't judge. */
+    warnAt: integer(),
+    downAt: integer(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.metric] })],
+);
+
+/** Measured values, kept for 7 days. */
+export const metricSamples = pgTable(
+  "metric_samples",
+  {
+    ...metricOwner(),
+    at: timestamp({ withTimezone: true }).notNull(),
+    value: real().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.metric, t.at] }), index().on(t.at)],
+);
+
+/** The same per hour, kept for a year. */
+export const metricHours = pgTable(
+  "metric_hours",
+  {
+    ...metricOwner(),
+    at: timestamp({ withTimezone: true }).notNull(),
+    min: real().notNull(),
+    avg: real().notNull(),
+    max: real().notNull(),
+    samples: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.metric, t.at] }), index().on(t.at)],
 );

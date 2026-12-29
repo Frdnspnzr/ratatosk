@@ -1,0 +1,367 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createTestDatabase } from "../test/harness.ts";
+import { createWorld, json, type World } from "../test/world.ts";
+import type { SourceConnector } from "./connect.ts";
+import { type FakeInfrastructure, fakeFetch } from "./fake.ts";
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let world: World;
+let fake: FakeInfrastructure;
+let base: string;
+let lan: string;
+let down = false;
+let clock: Date;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+});
+afterAll(() => database.close());
+
+beforeEach(async () => {
+  await database.reset();
+  down = false;
+  clock = new Date("2026-03-01T12:00:00Z");
+  fake = {
+    permissions: ["Sys.Audit", "VM.Audit", "VM.GuestAgent.Audit"],
+    cluster: "lab",
+    nodes: [{ name: "pve1", ip: "192.0.2.8", online: true }],
+    guests: [
+      {
+        vmid: 101,
+        name: "apphost",
+        type: "qemu",
+        node: "pve1",
+        status: "running",
+        mac: "00:00:5e:00:53:10",
+        address: "192.0.2.10",
+        cpu: 10,
+        memory: 50,
+        disk: 85,
+      },
+    ],
+    leases: [{ mac: "00:00:5e:00:53:21", ip: "192.0.2.21", hostname: "laptop", static: false }],
+  };
+  const answer = fakeFetch(fake);
+  const connector: SourceConnector = {
+    fetch: () => async (input, init) => {
+      if (down) throw new TypeError("fetch failed", { cause: { code: "EHOSTUNREACH" } });
+      return answer(input, init);
+    },
+    inspect: async () => {
+      throw new Error("not asked");
+    },
+  };
+  world = await createWorld(database, { deps: { connector, now: () => clock } });
+  base = `/workspaces/${world.home}`;
+  lan = (
+    await json<{ id: string }>(
+      await world.owner.post(`${base}/networks`, {
+        name: "LAN",
+        kind: "lan",
+        ranges: ["192.0.2.0/24"],
+      }),
+    )
+  ).id;
+});
+
+const proxmox = {
+  kind: "proxmox",
+  name: "Lab",
+  url: "https://pve.example.com:8006/",
+  username: "ratatosk@pve!read",
+  secret: "top-secret",
+};
+const adguard = {
+  kind: "adguard",
+  name: "DNS",
+  url: "http://dns.example.com",
+  username: "admin",
+  secret: "password",
+};
+
+interface Objects {
+  objects: {
+    id: string;
+    kind: string;
+    name: string;
+    gone: boolean;
+    deviceId: string | null;
+    clusterId: string | null;
+    suggestion: string | null;
+  }[];
+}
+interface Inventory {
+  devices: {
+    id: string;
+    name: string;
+    form: string;
+    roles: string[];
+    nodeOfId: string | null;
+    runsOnClusterId: string | null;
+    currentNodeId: string | null;
+    placementFrom: string | null;
+    problems: string[];
+    interfaces: { mac: string | null; addresses: Record<string, unknown>[] }[];
+  }[];
+  clusters: { id: string; name: string }[];
+}
+
+const objects = async () =>
+  (await json<Objects>(await world.owner.get(`${base}/source-objects`))).objects;
+const inventory = async () => json<Inventory>(await world.owner.get(`${base}/inventory`));
+const statusOf = async (id: string) =>
+  (
+    await json<{ things: Record<string, { status: string | null }> }>(
+      await world.owner.get(`${base}/status`),
+    )
+  ).things[id]?.status;
+
+async function addSource(input: object = proxmox) {
+  const res = await world.owner.post(`${base}/sources`, input);
+  expect(res.status).toBe(201);
+  return (await json<{ id: string }>(res)).id;
+}
+
+async function createAll() {
+  const ids = (await objects()).map((o) => o.id);
+  const res = await world.owner.post(`${base}/source-objects/create`, { ids });
+  expect(res.status).toBe(204);
+  const { devices, clusters } = await inventory();
+  const device = (name: string) => {
+    const found = devices.find((d) => d.name === name);
+    if (!found) throw new Error(`no device ${name}`);
+    return found;
+  };
+  return { device, clusters };
+}
+
+describe("sources", () => {
+  it("never sends the credential back and stores it encrypted", async () => {
+    await addSource();
+    const listed = await (await world.viewer.get(`${base}/sources`)).text();
+    expect(listed).not.toContain("top-secret");
+    expect(listed).not.toContain("secret");
+    const { rows } = await database.client.query<{ secret: string }>("select secret from sources");
+    expect(rows[0]?.secret).toMatch(/^v1\./);
+    expect(rows[0]?.secret).not.toContain("top-secret");
+  });
+
+  it("saves only what can be read", async () => {
+    down = true;
+    const res = await world.owner.post(`${base}/sources`, proxmox);
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain("EHOSTUNREACH");
+    expect(
+      (await json<{ sources: unknown[] }>(await world.owner.get(`${base}/sources`))).sources,
+    ).toEqual([]);
+  });
+
+  it("keeps the stored credential only for where it went before", async () => {
+    const id = await addSource();
+    const { secret: _, ...rest } = proxmox;
+    const rename = await world.owner.put(`${base}/sources/${id}`, { ...rest, name: "Cluster" });
+    expect(rename.status).toBe(204);
+    const elsewhere = await world.owner.put(`${base}/sources/${id}`, {
+      ...rest,
+      url: "https://evil.example.org:8006",
+    });
+    expect(elsewhere.status).toBe(409);
+    expect(await elsewhere.text()).toContain("Enter the credential again");
+  });
+
+  it("is set up by owners only and stays in its workspace", async () => {
+    expect((await world.editor.post(`${base}/sources`, proxmox)).status).toBe(403);
+    expect((await world.editor.post(`${base}/sources/test`, proxmox)).status).toBe(403);
+    const id = await addSource();
+    expect((await world.outsider.get(`${base}/sources`)).status).toBe(404);
+    const other = `/workspaces/${world.other}`;
+    expect((await world.owner.delete(`${other}/sources/${id}`)).status).toBe(404);
+    expect((await world.owner.post(`${other}/sources/${id}/sync`)).status).toBe(404);
+    const ids = (await objects()).map((o) => o.id);
+    expect((await world.owner.post(`${other}/source-objects/create`, { ids })).status).toBe(404);
+  });
+});
+
+describe("objects", () => {
+  it("become a cluster, nodes and virtual machines that know where they run", async () => {
+    await addSource();
+    const { device, clusters } = await createAll();
+    const node = device("pve1");
+    const vm = device("apphost");
+    expect(node).toMatchObject({ form: "physical", nodeOfId: clusters[0]?.id });
+    expect(vm).toMatchObject({
+      form: "virtual",
+      runsOnClusterId: clusters[0]?.id,
+      currentNodeId: node.id,
+      placementFrom: "Lab",
+    });
+    expect(vm.interfaces[0]).toMatchObject({ mac: "00:00:5e:00:53:10" });
+  });
+
+  it("are suggested for a device by MAC address, then by name", async () => {
+    const create = async (name: string) =>
+      (
+        await json<{ id: string }>(
+          await world.owner.post(`${base}/devices`, { name, form: "physical", roles: ["server"] }),
+        )
+      ).id;
+    const byName = await create("PVE1");
+    const byMac = await create("something");
+    await world.owner.post(`${base}/devices/${byMac}/interfaces`, {
+      networkId: lan,
+      mac: "00:00:5e:00:53:10",
+    });
+    await addSource();
+    const found = await objects();
+    expect(found.find((o) => o.name === "pve1")?.suggestion).toBe(byName);
+    const vm = found.find((o) => o.name === "apphost");
+    expect(vm?.suggestion).toBe(byMac);
+
+    await world.owner.post(`${base}/source-objects/assign`, {
+      assignments: [{ id: vm?.id, targetId: byMac }],
+    });
+    expect((await inventory()).devices.find((d) => d.id === byMac)?.form).toBe("virtual");
+  });
+
+  it("keeps what comes from the source read-only", async () => {
+    await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    const res = await world.owner.put(`${base}/devices/${vm.id}`, {
+      name: "renamed",
+      form: "virtual",
+      roles: ["server"],
+    });
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain("comes from Lab");
+  });
+
+  it("marks what disappears as gone, and doesn't delete it", async () => {
+    const id = await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    fake.guests = [];
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await objects()).find((o) => o.name === "apphost")).toMatchObject({
+      gone: true,
+      deviceId: vm.id,
+    });
+    expect(await statusOf(vm.id)).toBe("unknown");
+  });
+
+  it("makes values unknown while the source can't be reached, and says why", async () => {
+    const id = await addSource();
+    const { device } = await createAll();
+    const node = device("pve1");
+    expect(await statusOf(node.id)).toBe("ok");
+    down = true;
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect(await statusOf(node.id)).toBe("unknown");
+    const { sources } = await json<{ sources: { error: string }[] }>(
+      await world.owner.get(`${base}/sources`),
+    );
+    expect(sources[0]?.error).toContain("EHOSTUNREACH");
+  });
+
+  it("make a stopped machine down and a full disk a warning", async () => {
+    const id = await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    expect(await statusOf(vm.id)).toBe("warning");
+    const [guest] = fake.guests;
+    if (guest) guest.status = "stopped";
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect(await statusOf(vm.id)).toBe("down");
+  });
+});
+
+describe("leases", () => {
+  it("show as addresses of the interface with their MAC address, read from the source", async () => {
+    const id = await addSource(adguard);
+    const [lease] = await objects();
+    await world.owner.post(`${base}/source-objects/create`, { ids: [lease?.id] });
+    const [laptop] = (await inventory()).devices;
+    expect(laptop?.name).toBe("laptop");
+    expect(laptop?.interfaces[0]?.addresses).toEqual([
+      { address: "192.0.2.21", method: "dhcp", source: "DNS", delivered: true },
+    ]);
+    fake.leases = [];
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    const [after] = (await inventory()).devices;
+    expect(after?.interfaces[0]?.addresses).toEqual([expect.objectContaining({ gone: true })]);
+  });
+
+  it("give scan results their hostnames", async () => {
+    await addSource(adguard);
+    await database.client.exec(`
+      insert into probes (workspace_id, name, version, interfaces, connected_since, last_seen_at)
+      values ('${world.home}', 'p', 't', '[]', now(), now());
+      insert into scans (workspace_id, probe_id, status, ranges)
+      select workspace_id, id, 'done', '{192.0.2.0/24}' from probes;
+      insert into discovered_hosts (workspace_id, mac, addresses, scan_id, first_seen_at, last_seen_at)
+      select workspace_id, '00:00:5e:00:53:21', '{192.0.2.21}', id, now(), now() from scans;
+    `);
+    const { hosts } = await json<{ hosts: { hostname: string }[] }>(
+      await world.owner.get(`${base}/discovery`),
+    );
+    expect(hosts[0]?.hostname).toBe("laptop");
+  });
+});
+
+describe("metrics", () => {
+  interface Metrics {
+    metrics: {
+      metric: string;
+      sourceObjectId: string | null;
+      value: number | null;
+      warnAt: number | null;
+      points: { avg: number | null }[];
+    }[];
+  }
+  const metrics = async (deviceId: string, range = "day") =>
+    (
+      await json<Metrics>(
+        await world.viewer.get(`${base}/devices/${deviceId}/metrics?range=${range}`),
+      )
+    ).metrics;
+
+  it("draws curves for a day, a week and a year from what was read", async () => {
+    const id = await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    for (const cpu of [20, 60]) {
+      clock = new Date(clock.getTime() + 60_000);
+      const [guest] = fake.guests;
+      if (guest) guest.cpu = cpu;
+      await world.owner.post(`${base}/sources/${id}/sync`);
+    }
+    for (const range of ["day", "week", "year"]) {
+      const [cpu] = await metrics(vm.id, range);
+      expect(cpu?.value).toBeCloseTo(60);
+      expect(cpu?.points.at(-1)?.avg).toBeCloseTo(40);
+    }
+  });
+
+  it("says when a metric has no source and lets the thresholds change", async () => {
+    await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    const res = await world.editor.put(`${base}/devices/${vm.id}/metrics/disk`, {
+      sourceObjectId: null,
+      warnAt: 90,
+      downAt: 95,
+    });
+    expect(res.status).toBe(204);
+    expect(await statusOf(vm.id)).toBe("ok");
+    const plain = (
+      await json<{ id: string }>(
+        await world.owner.post(`${base}/devices`, {
+          name: "box",
+          form: "physical",
+          roles: ["server"],
+        }),
+      )
+    ).id;
+    expect((await metrics(plain)).map((m) => m.sourceObjectId)).toEqual([null, null, null]);
+  });
+});

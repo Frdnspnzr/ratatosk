@@ -17,17 +17,24 @@ import { createServer } from "node:net";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { PROBE_REPORT_SECONDS, type ProbeCheck, SINGLE_PERSON_MODE } from "@ratatosk/core";
+import {
+  PROBE_REPORT_SECONDS,
+  type ProbeCheck,
+  SINGLE_PERSON_MODE,
+  SOURCE_INTERVAL_SECONDS,
+} from "@ratatosk/core";
 import { count } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createApp } from "../app.ts";
 import { createAuth } from "../auth/auth.ts";
-import { drizzleOptions } from "../db/client.ts";
+import { type Database, drizzleOptions } from "../db/client.ts";
 import { runMigrations } from "../db/migrate.ts";
-import { users } from "../db/schema.ts";
+import { sources, users } from "../db/schema.ts";
 import { localToday } from "../lib/clock.ts";
 import { SecretBox } from "../lib/secret-box.ts";
+import { fakeConnector } from "../sources/fake.ts";
+import { syncSource } from "../sources/sync.ts";
 import { DEMO_LOGIN, demoAnswer, demoDataset } from "./dataset.ts";
 import { InProcessClient, seedDemo } from "./seed.ts";
 
@@ -231,6 +238,7 @@ async function prepareDatabase(config: DemoConfig, appUrl: string): Promise<stri
       appUrl,
       version: "demo",
       secrets: new SecretBox(config.secret),
+      connector: fakeConnector(demoDataset({ today }).infrastructure),
       fetch: async () => {
         throw new Error("the demo seed makes no outgoing requests");
       },
@@ -323,6 +331,25 @@ function simulateProbe(serverUrl: string, token: string) {
   setInterval(report, PROBE_REPORT_SECONDS * 1000);
 }
 
+/** Reads the made-up sources once a minute: there is no Proxmox VE or AdGuard Home to ask. */
+function simulateSources(databaseUrl: string, secret: string) {
+  const client = postgres(databaseUrl, { max: 2, onnotice: () => {} });
+  const db = drizzle(client, drizzleOptions) as unknown as Database;
+  const connector = fakeConnector(demoDataset({ today: localToday() }).infrastructure);
+  const secrets = new SecretBox(secret);
+  const read = async () => {
+    try {
+      for (const { id } of await db.select({ id: sources.id }).from(sources)) {
+        await syncSource({ db, connector, secrets, now: () => new Date() }, id);
+      }
+    } catch {
+      // The database stops with the demo.
+    }
+  };
+  void read();
+  setInterval(read, SOURCE_INTERVAL_SECONDS * 1000);
+}
+
 let pgBin = "";
 
 async function shutdown(code: number) {
@@ -406,6 +433,7 @@ try {
   // The web app only after the API answers, so an open tab doesn't fill the log with proxy errors.
   await waitFor(`${serverUrl}/api/health`);
   simulateProbe(serverUrl, probeToken);
+  simulateSources(databaseUrl, config.secret);
   run(
     "web",
     process.execPath,

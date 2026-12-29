@@ -58,10 +58,16 @@ device, or at a fixed value.
 
 ## Monitoring
 
+**Source**: a configured integration: where to read and with which credential.
+_Avoid_: connection (that is a physical link), account.
+
+**Object**: what a source has found: a cluster, node, virtual machine, container or lease. It is
+_assigned_ to a device or cluster, and _gone_ once the source no longer has it.
+
 **Integration**: a module that knows an external system (Proxmox, Hetzner) or a technique (ping,
 HTTP). It finds objects, delivers metrics, offers checks or delivers addresses, each only if it can.
-A configured integration is a **connection to a source**; its objects are assigned to devices,
-services, storages or clusters.
+A configured integration is a **source**; its objects are assigned to devices, services,
+storages or clusters.
 
 **Check**: one question asked regularly, with an answer that has a status: does this URL respond,
 does this Healthchecks check succeed?
