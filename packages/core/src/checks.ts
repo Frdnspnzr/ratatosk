@@ -3,21 +3,75 @@
 export const CHECK_TYPES = ["ping", "tcp", "http"] as const;
 export type CheckType = (typeof CHECK_TYPES)[number];
 
-export type CheckConfig =
+interface HttpOptions {
+  /** Null: any 2xx, after following redirects. */
+  expectedStatus: number | null;
+  /** Has to appear in the answer; empty: don't look. */
+  text: string;
+  /** For self-signed certificates. */
+  ignoreCertificate: boolean;
+  /** Warn this many days before the certificate ends; 0 never, unset the default. */
+  certificateWarningDays?: number | undefined;
+}
+
+/** A target taken from an interface of the checked device, so it follows when that changes. */
+export interface InterfaceRef {
+  interfaceId: string;
+  use: "address" | "hostname";
+}
+export interface InterfaceUrl extends InterfaceRef {
+  scheme: "http" | "https";
+  /** Null: the scheme's own. */
+  port: number | null;
+  path: string;
+}
+
+/** A check with every target filled in: what the probe gets. */
+export type ProbeCheckConfig =
   | { type: "ping"; host: string }
   | { type: "tcp"; host: string; port: number }
-  | {
-      type: "http";
-      url: string;
-      /** Null: any 2xx, after following redirects. */
-      expectedStatus: number | null;
-      /** Has to appear in the answer; empty: don't look. */
-      text: string;
-      /** For self-signed certificates. */
-      ignoreCertificate: boolean;
-      /** Warn this many days before the certificate ends; 0 never, unset the default. */
-      certificateWarningDays?: number | undefined;
-    };
+  | ({ type: "http"; url: string } & HttpOptions);
+
+/** A check as it is set up: each target is typed in or taken from an interface. */
+export type CheckConfig =
+  | { type: "ping"; host: string | InterfaceRef }
+  | { type: "tcp"; host: string | InterfaceRef; port: number }
+  | ({ type: "http"; url: string | InterfaceUrl } & HttpOptions);
+
+export interface TargetInterface {
+  id: string;
+  hostname: string;
+  addresses: readonly { address: string }[];
+}
+
+export function interfaceRefOf(config: CheckConfig): InterfaceRef | null {
+  const target = config.type === "http" ? config.url : config.host;
+  return typeof target === "string" ? null : target;
+}
+
+/** The address a check takes from an interface: IPv4 if there is one. */
+export const targetAddress = ({ addresses }: TargetInterface) =>
+  (addresses.find((a) => !a.address.includes(":")) ?? addresses[0])?.address;
+
+/** Fills in what comes from an interface; `missing` says why that isn't possible. */
+export function resolveCheckConfig(
+  config: CheckConfig,
+  interfaces: readonly TargetInterface[],
+): { config: ProbeCheckConfig; missing?: never } | { config?: never; missing: string } {
+  const ref = interfaceRefOf(config);
+  if (!ref) return { config: config as ProbeCheckConfig };
+  const entry = interfaces.find((i) => i.id === ref.interfaceId);
+  if (!entry) return { missing: "The interface is gone." };
+  const host = ref.use === "hostname" ? entry.hostname : targetAddress(entry);
+  const what = ref.use === "hostname" ? "host name" : "IP address";
+  if (!host) return { missing: `The interface has no ${what}.` };
+  // Also keeps free text from becoming an option of a command.
+  if (!isCheckHost(host)) return { missing: `The interface's ${what} can't be checked.` };
+  if (config.type !== "http") return { config: { ...config, host } };
+  const { scheme, port, path } = config.url as InterfaceUrl;
+  const authority = `${host.includes(":") ? `[${host}]` : host}${port ? `:${port}` : ""}`;
+  return { config: { ...config, url: `${scheme}://${authority}/${path.replace(/^\//, "")}` } };
+}
 
 /** `unknown`: the probe couldn't ask, which says nothing about the thing. */
 export type CheckOutcome = "ok" | "warning" | "failed" | "unknown";
@@ -27,7 +81,7 @@ export type CheckState = "ok" | "warning" | "down" | "unknown";
 export interface ProbeCheck {
   id: string;
   intervalSeconds: number;
-  config: CheckConfig;
+  config: ProbeCheckConfig;
 }
 
 export interface CheckResult {

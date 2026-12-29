@@ -1,10 +1,10 @@
 /** Devices and their interfaces (RTK-5, RTK-6): `/api/workspaces/:workspaceId/devices`. */
-import { canBeGateway } from "@ratatosk/core";
+import { canBeGateway, interfaceRefOf } from "@ratatosk/core";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, interfaces, networks, services } from "../db/schema.ts";
+import { checks, devices, interfaces, networks, services } from "../db/schema.ts";
 import { hardwareInput, insertHardware } from "../hardware/input.ts";
 import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
@@ -188,6 +188,16 @@ export function deviceRoutes({
             "Interface",
           );
           if (current.deviceId !== c.req.param("deviceId")) throw notFound("Interface");
+          const own = await tx
+            .select({ config: checks.config })
+            .from(checks)
+            .where(eq(checks.deviceId, current.deviceId));
+          if (own.some((check) => interfaceRefOf(check.config)?.interfaceId === current.id)) {
+            throw conflict(
+              "in_use",
+              "Checks take their target from it. Change or delete them first.",
+            );
+          }
           await tx.delete(interfaces).where(eq(interfaces.id, current.id));
         });
         return c.body(null, 204);
