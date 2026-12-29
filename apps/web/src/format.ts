@@ -1,0 +1,30 @@
+/**
+ * The one place for formatting dates and times. The UI is English only (ADR 0101), so the locale
+ * is fixed: British English gives day-month order and a 24-hour clock.
+ */
+export const LOCALE = "en-GB";
+
+const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" });
+// Calendar dates ("2026-03-01") have no time zone: format them as UTC so they never shift.
+const calendarDateFormat = new Intl.DateTimeFormat(LOCALE, {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" });
+
+/** A calendar date such as `"2026-03-01"`. */
+export const formatCalendarDate = (value: string) =>
+  calendarDateFormat.format(new Date(`${value}T00:00:00Z`));
+export const formatDate = (value: Date | string) => dateFormat.format(new Date(value));
+export const formatDateTime = (value: Date | string) => dateTimeFormat.format(new Date(value));
+
+/** "5 minutes ago", "in 2 hours": distance to now in the largest fitting unit. */
+export function formatRelative(value: Date | string, now = Date.now()): string {
+  const seconds = (new Date(value).getTime() - now) / 1000;
+  const abs = Math.abs(seconds);
+  if (abs < 45) return relativeFormat.format(0, "second");
+  if (abs < 45 * 60) return relativeFormat.format(Math.round(seconds / 60), "minute");
+  if (abs < 22 * 3600) return relativeFormat.format(Math.round(seconds / 3600), "hour");
+  return relativeFormat.format(Math.round(seconds / 86400), "day");
+}

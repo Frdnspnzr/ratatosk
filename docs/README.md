@@ -1,0 +1,20 @@
+# Documentation
+
+| Document                                             | What's in it                                                            |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| [vision.md](vision.md)                               | Why this exists, product principles, hard requirements and their status |
+| [../GLOSSARY.md](../GLOSSARY.md)                     | The domain's terms, used the same way in code, UI and docs              |
+| [design.md](design.md)                               | How the UI looks and why                                                |
+| [backlog/](backlog/README.md)                        | Planned work, one file per item                                         |
+| [architecture.md](architecture.md)                   | System overview, repository layout, runtime                             |
+| [platform.md](platform.md)                           | Users, workspaces, roles, single-person mode                            |
+| [operations/deployment.md](operations/deployment.md) | Running Ratatosk with Docker                                            |
+| [operations/releasing.md](operations/releasing.md)   | Cutting releases, release notes, update channels                        |
+| [development.md](development.md)                     | Local setup, commands, workflow, conventions                            |
+| [adr/](adr/README.md)                                | Architecture decision records                                           |
+
+Areas of the domain get a document under `domain/` and external services one under
+`integrations/` when they are built, linked here.
+
+Docs are part of the code: a change that alters behaviour described here updates the doc in the
+same commit. Decisions that are hard to reverse get an ADR.
