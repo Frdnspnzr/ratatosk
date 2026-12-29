@@ -37,16 +37,13 @@ cp .env.example .env
 # edit .env:
 #   APP_URL            URL you open Ratatosk at, e.g. https://app.example.com
 #   APP_SECRET         openssl rand -base64 48
-#   POSTGRES_PASSWORD  any strong password
+#   POSTGRES_PASSWORD  openssl rand -hex 32 (it becomes part of a URL: letters and digits only)
 #   PROBE_TOKEN        openssl rand -hex 32
 #   PUBLISH            optional, e.g. 3000 to listen on all interfaces (default 127.0.0.1:3000)
 docker compose up -d
 ```
 
 Database migrations run automatically when the container starts.
-
-Until the first release exists there is no `latest` image: set
-`RATATOSK_IMAGE=ghcr.io/frdnspnzr/ratatosk:edge` in `.env` first, which follows the Dev channel.
 
 If you publish the app on another port, tell the [probe](#probe): with `PUBLISH=127.0.0.1:8080` it
 needs `PROBE_APP_URL=http://127.0.0.1:8080`.
