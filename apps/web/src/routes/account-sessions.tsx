@@ -42,7 +42,7 @@ export function SessionsCard() {
   const error = revoke.error ?? revokeOthers.error;
 
   return (
-    <Paper withBorder p="lg" radius="md">
+    <Paper withBorder p="lg">
       <Stack gap="md">
         <Title order={3}>Active sessions</Title>
         <Text size="sm">
@@ -56,7 +56,7 @@ export function SessionsCard() {
         {sessions.isPending ? (
           <Loader size="sm" />
         ) : sessions.isError ? (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             That didn't work. Please try again.
           </Alert>
         ) : (
@@ -64,7 +64,7 @@ export function SessionsCard() {
             {sessions.data.map((session) => {
               const device = describeUserAgent(session.userAgent);
               return (
-                <Paper key={session.id} withBorder p="sm" radius="sm">
+                <Paper key={session.id} withBorder p="sm" radius="md" bg="transparent">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <Stack gap={2}>
                       <Group gap="xs">
@@ -72,7 +72,7 @@ export function SessionsCard() {
                           {device ? `${device.browser} on ${device.os}` : "Unknown device"}
                         </Text>
                         {session.current && (
-                          <Badge color="teal" variant="light">
+                          <Badge color="ok" variant="light">
                             This device
                           </Badge>
                         )}
@@ -90,7 +90,7 @@ export function SessionsCard() {
                     {!session.current && (
                       <Button
                         variant="light"
-                        color="red"
+                        color="down"
                         size="xs"
                         loading={revoke.isPending && revoke.variables === session.id}
                         onClick={() => revoke.mutate(session.id)}
@@ -106,12 +106,12 @@ export function SessionsCard() {
         )}
 
         {error && (
-          <Alert color="red" icon={<IconAlertTriangle size={16} />}>
+          <Alert color="down" icon={<IconAlertTriangle size={16} />}>
             {error.message}
           </Alert>
         )}
         {revokeOthers.isSuccess && (
-          <Alert color="teal" icon={<IconCheck size={16} />}>
+          <Alert color="ok" icon={<IconCheck size={16} />}>
             {revokeOthers.data === 1
               ? "One other session was ended."
               : `${revokeOthers.data} other sessions were ended.`}

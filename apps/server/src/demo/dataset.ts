@@ -50,8 +50,8 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
   return {
     owner: { name: "Alex", ...DEMO_LOGIN },
     partner: { name: "Sam", email: "sam@example.com", password: DEMO_LOGIN.password },
-    invitation: { email: "oma.ilse@example.com", role: "viewer" },
-    main: { name: "Zuhause" },
-    second: { name: "Verein" },
+    invitation: { email: "robin@example.com", role: "viewer" },
+    main: { name: "Home" },
+    second: { name: "Club" },
   };
 }
