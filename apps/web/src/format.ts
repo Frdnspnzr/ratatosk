@@ -28,3 +28,9 @@ export function formatRelative(value: Date | string, now = Date.now()): string {
   if (abs < 22 * 3600) return relativeFormat.format(Math.round(seconds / 3600), "hour");
   return relativeFormat.format(Math.round(seconds / 86400), "day");
 }
+
+/** An amount stored in minor units: `formatMoney(129990, "EUR")` → "€1,299.90". */
+export function formatMoney(minor: number, currency: string): string {
+  const format = new Intl.NumberFormat(LOCALE, { style: "currency", currency });
+  return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}

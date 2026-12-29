@@ -48,10 +48,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "devices",
         label: "Devices",
         icon: IconServer2,
-        planned: {
-          text: "Servers, clients, routers, switches and access points in one list. A device can have several roles and is still one entry.",
-          milestone: "0.2",
-        },
       },
       {
         path: "clusters",
@@ -89,10 +85,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "networks",
         label: "Networks",
         icon: IconTopologyStar3,
-        planned: {
-          text: "Your LAN, provider networks and VPNs, with the addresses of every device in them.",
-          milestone: "0.2",
-        },
       },
       {
         path: "wifi",
@@ -139,16 +131,11 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "hardware",
         label: "Hardware",
         icon: IconReceipt2,
-        planned: {
-          text: "What you bought, from servers to cables, with price, purchase date and warranty.",
-          milestone: "0.2",
-        },
       },
       {
         path: "locations",
         label: "Locations",
         icon: IconMapPin,
-        planned: { text: "Where your things are: at home or at a provider.", milestone: "0.2" },
       },
     ],
   },
@@ -159,10 +146,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "discovery",
         label: "Discovery",
         icon: IconRadar2,
-        planned: {
-          text: "Scan your network and turn what was found into devices with a few clicks.",
-          milestone: "0.2",
-        },
       },
       {
         path: "integrations",

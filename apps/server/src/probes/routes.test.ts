@@ -47,7 +47,7 @@ it("registers a probe with its first report and shows it to members", async () =
   expect(await list(world)).toEqual({ configured: true, probes: [] });
   const res = await send();
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ nextReportSeconds: 30 });
+  expect(await res.json()).toEqual({ nextReportSeconds: 5 });
   expect((await list(world)).probes).toEqual([
     {
       id: expect.any(String),

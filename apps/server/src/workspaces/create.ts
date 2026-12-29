@@ -2,10 +2,14 @@
  * Creating a workspace: the one place where a workspace comes into existence, so it never exists
  * without its owner, and starter data for a new workspace is added in the same transaction whichever way the workspace is created.
  */
-import { SINGLE_PERSON_WORKSPACE_NAME } from "@ratatosk/core";
+import {
+  DEFAULT_LOCATION_NAME,
+  INTERNET_NETWORK_NAME,
+  SINGLE_PERSON_WORKSPACE_NAME,
+} from "@ratatosk/core";
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { workspaceMembers, workspaces } from "../db/schema.ts";
+import { locations, networks, workspaceMembers, workspaces } from "../db/schema.ts";
 
 /** A transaction handle of {@link Database}. */
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -23,7 +27,11 @@ export async function createWorkspace(
   await tx
     .insert(workspaceMembers)
     .values({ workspaceId: created.id, userId: ownerId, role: "owner" });
-  // The app's starter data for a new workspace goes here.
+  // Every workspace starts with a location and the built-in network.
+  await tx.insert(locations).values({ workspaceId: created.id, name: DEFAULT_LOCATION_NAME });
+  await tx
+    .insert(networks)
+    .values({ workspaceId: created.id, name: INTERNET_NETWORK_NAME, kind: "internet", ranges: [] });
   return created;
 }
 

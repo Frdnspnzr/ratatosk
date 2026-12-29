@@ -1,0 +1,113 @@
+import {
+  ADDRESS_METHODS,
+  canBeGateway,
+  DEVICE_FORMS,
+  DEVICE_ROLES,
+  normalizeIp,
+  normalizeMac,
+} from "@ratatosk/core";
+import { and, count, eq, ne } from "drizzle-orm";
+import { z } from "zod";
+import { devices, hardware, interfaces, locations, networks } from "../db/schema.ts";
+import { conflict } from "../lib/domain.ts";
+import { findInWorkspace } from "../lib/find.ts";
+import type { Tx } from "../workspaces/create.ts";
+
+export const deviceName = z.string().trim().min(1).max(100);
+export const deviceRoles = z
+  .array(z.enum(DEVICE_ROLES))
+  .transform((roles) => DEVICE_ROLES.filter((role) => roles.includes(role)));
+
+export const deviceInput = z.object({
+  name: deviceName,
+  form: z.enum(DEVICE_FORMS),
+  roles: deviceRoles,
+  locationId: z.uuid().nullable().default(null),
+  hardwareId: z.uuid().nullable().default(null),
+  notes: z.string().trim().max(5000).default(""),
+});
+
+const ipAddress = z.string().transform((value, context) => {
+  const ip = normalizeIp(value);
+  if (ip) return ip;
+  context.addIssue({ code: "custom", message: "not an IP address" });
+  return z.NEVER;
+});
+
+const macAddress = z.string().transform((value, context) => {
+  const mac = normalizeMac(value);
+  if (mac) return mac;
+  context.addIssue({ code: "custom", message: "not a MAC address" });
+  return z.NEVER;
+});
+
+export const interfaceInput = z.object({
+  networkId: z.uuid(),
+  name: z.string().trim().max(64).default(""),
+  mac: macAddress.nullable().default(null),
+  hostname: z.string().trim().max(253).default(""),
+  gateway: z.boolean().default(false),
+  addresses: z
+    .array(z.object({ address: ipAddress, method: z.enum(ADDRESS_METHODS) }))
+    .max(64)
+    .default([]),
+});
+
+/** The links of a device exist in this workspace, and the hardware has a unit left. */
+export async function assertDeviceLinks(
+  tx: Tx,
+  workspaceId: string,
+  input: { locationId: string | null; hardwareId: string | null },
+  deviceId?: string,
+) {
+  if (input.locationId) {
+    await findInWorkspace(tx, locations, workspaceId, input.locationId, "Location");
+  }
+  if (!input.hardwareId) return;
+  const item = await findInWorkspace(tx, hardware, workspaceId, input.hardwareId, "Hardware");
+  const [linked] = await tx
+    .select({ n: count() })
+    .from(devices)
+    .where(and(eq(devices.hardwareId, item.id), deviceId ? ne(devices.id, deviceId) : undefined));
+  if ((linked?.n ?? 0) >= item.quantity) {
+    throw conflict(
+      "units_in_use",
+      `All ${item.quantity} of this hardware are linked to devices already.`,
+    );
+  }
+}
+
+/** The network exists here, and the device may be its gateway if it says so. */
+export async function assertInterface(
+  tx: Tx,
+  workspaceId: string,
+  device: typeof devices.$inferSelect,
+  input: z.output<typeof interfaceInput>,
+  interfaceId?: string,
+) {
+  const network = await findInWorkspace(tx, networks, workspaceId, input.networkId, "Network");
+  if (!input.gateway) return;
+  if (network.kind === "internet") {
+    throw conflict("no_gateway", "The internet has no gateway.");
+  }
+  if (!canBeGateway(device.roles)) {
+    throw conflict(
+      "role_missing",
+      "Only a router or an internet gateway can be the gateway of a network.",
+    );
+  }
+  const [other] = await tx
+    .select({ name: devices.name })
+    .from(interfaces)
+    .innerJoin(devices, eq(devices.id, interfaces.deviceId))
+    .where(
+      and(
+        eq(interfaces.networkId, network.id),
+        eq(interfaces.gateway, true),
+        interfaceId ? ne(interfaces.id, interfaceId) : undefined,
+      ),
+    );
+  if (other) {
+    throw conflict("gateway_taken", `${other.name} is already the gateway of ${network.name}.`);
+  }
+}

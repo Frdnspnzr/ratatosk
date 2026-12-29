@@ -205,6 +205,9 @@ importers:
       hono:
         specifier: ^4.13.19
         version: 4.13.19
+      oui-data:
+        specifier: 2.1.80
+        version: 2.1.80
       pg-boss:
         specifier: 12.43.0
         version: 12.43.0(@opentelemetry/api@1.10.0)
@@ -242,6 +245,9 @@ importers:
         specifier: 9.9.1
         version: 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mantine/notifications':
+        specifier: 9.9.1
+        version: 9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mantine/spotlight':
         specifier: 9.9.1
         version: 9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@ratatosk/core':
@@ -995,6 +1001,14 @@ packages:
 
   '@mantine/notifications@9.9.1':
     resolution: {integrity: sha512-nEzq7fzAeqhiwQ38bfZe2jt83FKeUoshbhX/3e3ic5lzrmunmkDyGB64lPe1I5Gll2Qy7Vw1bSsz9ncPeMzCCQ==}
+    peerDependencies:
+      '@mantine/core': 9.9.1
+      '@mantine/hooks': 9.9.1
+      react: ^19.2.0
+      react-dom: ^19.2.0
+
+  '@mantine/spotlight@9.9.1':
+    resolution: {integrity: sha512-0P3eqk0v3CxnhsCkrapeBiD4z/bG+YgFpzsv5910N2xvz5JtWNB4yKVhgKuU/0XXM80oaR/+Hc5vcvtu1oyAcA==}
     peerDependencies:
       '@mantine/core': 9.9.1
       '@mantine/hooks': 9.9.1
@@ -2024,6 +2038,9 @@ packages:
     resolution: {integrity: sha512-0eJJY6hXLGf1udHwfNftBqH+g73EU4B504nZeKpz1sYRKafAghwxEJunB2O7rDZkL4PGfsMVnTXZ2EjibbqcsA==}
     engines: {node: '>=14.0.0'}
 
+  oui-data@2.1.80:
+    resolution: {integrity: sha512-XGbMpbmbFyGP+t/X/GD5/cEhwqni/bBlx3rotYLwtTXoMILJ897tSgFAR+E14+d9LP+QRVCJ61ZvreKr7xQUgw==}
+
   parse-entities@4.0.2:
     resolution: {integrity: sha512-GG2AQYWoLgL877gQIKeRPGO1xF9+eG1ujIb5soS5gPvLQ1y2o8FL90w2QWNdf9I361Mpp7726c+lj3U0qK1uGw==}
 
@@ -2986,6 +3003,14 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       react-transition-group: 4.4.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
+  '@mantine/spotlight@9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@mantine/core': 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mantine/hooks': 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mantine/store': 9.9.1(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   '@mantine/store@9.9.1(react@19.3.1)':
     dependencies:
       react: 19.3.1
@@ -3894,6 +3919,8 @@ snapshots:
   obug@3.0.0: {}
 
   on-exit-leak-free@2.1.2: {}
+
+  oui-data@2.1.80: {}
 
   parse-entities@4.0.2:
     dependencies:

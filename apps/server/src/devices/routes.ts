@@ -1,0 +1,168 @@
+/** Devices and their interfaces (RTK-5, RTK-6): `/api/workspaces/:workspaceId/devices`. */
+import { canBeGateway } from "@ratatosk/core";
+import { and, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
+import type { Database } from "../db/client.ts";
+import { devices, interfaces, networks } from "../db/schema.ts";
+import { hardwareInput, insertHardware } from "../hardware/input.ts";
+import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib/domain.ts";
+import { findInWorkspace } from "../lib/find.ts";
+import { jsonBody } from "../lib/validate.ts";
+import { assertDeviceLinks, assertInterface, deviceInput, interfaceInput } from "./input.ts";
+
+/** A new device may bring the hardware it was bought as, created in the same step. */
+const newDevice = deviceInput.extend({ newHardware: hardwareInput.optional() });
+
+export function deviceRoutes({
+  db,
+  mw: { requireWorkspaceRole },
+}: {
+  db: Database;
+  mw: ReturnType<typeof authMiddleware>;
+}) {
+  return new Hono<SessionEnv>()
+    .onError(refusals)
+    .post(
+      "/:workspaceId/devices",
+      requireWorkspaceRole("editor"),
+      jsonBody(newDevice),
+      async (c) => {
+        const workspaceId = c.get("workspace").id;
+        const { newHardware, ...input } = c.req.valid("json");
+        const id = await changeWorkspace(db, workspaceId, async (tx) => {
+          const hardwareId = newHardware
+            ? await insertHardware(tx, workspaceId, newHardware)
+            : input.hardwareId;
+          await assertDeviceLinks(tx, workspaceId, { ...input, hardwareId });
+          const [row] = await tx
+            .insert(devices)
+            .values({ ...input, hardwareId, workspaceId })
+            .returning({ id: devices.id });
+          return (row as { id: string }).id;
+        });
+        return c.json({ id }, 201);
+      },
+    )
+    .put(
+      "/:workspaceId/devices/:deviceId",
+      requireWorkspaceRole("editor"),
+      jsonBody(deviceInput),
+      async (c) => {
+        const workspaceId = c.get("workspace").id;
+        const input = c.req.valid("json");
+        await changeWorkspace(db, workspaceId, async (tx) => {
+          const { id } = await findInWorkspace(
+            tx,
+            devices,
+            workspaceId,
+            c.req.param("deviceId"),
+            "Device",
+          );
+          await assertDeviceLinks(tx, workspaceId, input, id);
+          if (!canBeGateway(input.roles)) {
+            const gatewayOf = await tx
+              .select({ name: networks.name })
+              .from(interfaces)
+              .innerJoin(networks, eq(networks.id, interfaces.networkId))
+              .where(and(eq(interfaces.deviceId, id), eq(interfaces.gateway, true)));
+            if (gatewayOf.length > 0) {
+              throw conflict(
+                "role_in_use",
+                `It is the gateway of ${listNames(gatewayOf.map((n) => n.name))}, so it stays a router or internet gateway. Unmark that first.`,
+              );
+            }
+          }
+          await tx.update(devices).set(input).where(eq(devices.id, id));
+        });
+        return c.body(null, 204);
+      },
+    )
+    .delete("/:workspaceId/devices/:deviceId", requireWorkspaceRole("editor"), async (c) => {
+      const workspaceId = c.get("workspace").id;
+      await changeWorkspace(db, workspaceId, async (tx) => {
+        const { id } = await findInWorkspace(
+          tx,
+          devices,
+          workspaceId,
+          c.req.param("deviceId"),
+          "Device",
+        );
+        await tx.delete(devices).where(eq(devices.id, id));
+      });
+      return c.body(null, 204);
+    })
+    .post(
+      "/:workspaceId/devices/:deviceId/interfaces",
+      requireWorkspaceRole("editor"),
+      jsonBody(interfaceInput),
+      async (c) => {
+        const workspaceId = c.get("workspace").id;
+        const input = c.req.valid("json");
+        const id = await changeWorkspace(db, workspaceId, async (tx) => {
+          const device = await findInWorkspace(
+            tx,
+            devices,
+            workspaceId,
+            c.req.param("deviceId"),
+            "Device",
+          );
+          await assertInterface(tx, workspaceId, device, input);
+          const [row] = await tx
+            .insert(interfaces)
+            .values({ ...input, deviceId: device.id, workspaceId })
+            .returning({ id: interfaces.id });
+          return (row as { id: string }).id;
+        });
+        return c.json({ id }, 201);
+      },
+    )
+    .put(
+      "/:workspaceId/devices/:deviceId/interfaces/:interfaceId",
+      requireWorkspaceRole("editor"),
+      jsonBody(interfaceInput),
+      async (c) => {
+        const workspaceId = c.get("workspace").id;
+        const input = c.req.valid("json");
+        await changeWorkspace(db, workspaceId, async (tx) => {
+          const device = await findInWorkspace(
+            tx,
+            devices,
+            workspaceId,
+            c.req.param("deviceId"),
+            "Device",
+          );
+          const current = await findInWorkspace(
+            tx,
+            interfaces,
+            workspaceId,
+            c.req.param("interfaceId"),
+            "Interface",
+          );
+          if (current.deviceId !== device.id) throw notFound("Interface");
+          await assertInterface(tx, workspaceId, device, input, current.id);
+          await tx.update(interfaces).set(input).where(eq(interfaces.id, current.id));
+        });
+        return c.body(null, 204);
+      },
+    )
+    .delete(
+      "/:workspaceId/devices/:deviceId/interfaces/:interfaceId",
+      requireWorkspaceRole("editor"),
+      async (c) => {
+        const workspaceId = c.get("workspace").id;
+        await changeWorkspace(db, workspaceId, async (tx) => {
+          const current = await findInWorkspace(
+            tx,
+            interfaces,
+            workspaceId,
+            c.req.param("interfaceId"),
+            "Interface",
+          );
+          if (current.deviceId !== c.req.param("deviceId")) throw notFound("Interface");
+          await tx.delete(interfaces).where(eq(interfaces.id, current.id));
+        });
+        return c.body(null, 204);
+      },
+    );
+}

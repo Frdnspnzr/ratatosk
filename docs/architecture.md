@@ -59,6 +59,9 @@ apps/
                      sessions.ts (lifetime, own sessions), user-admin.ts (disable/delete users)
       workspaces/    /api/workspaces: workspaces, members, invitations
       probes/        where probes report, and /api/workspaces/:id/probes
+      inventory/     one read of locations, networks, devices and hardware; mounts the areas below
+      locations/ devices/ networks/ hardware/   changes, one directory per area
+      discovery/     scans, what they found, creating devices from it (ADR 0107)
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner
@@ -77,6 +80,7 @@ apps/
     src/
       probe.ts       the connection to the app
       interfaces.ts  which of the host's networks are reported
+      scan.ts        scanning by ARP; system.ts and mdns.ts are its sockets and lookups
   web/               React SPA (Vite, TanStack Router + Query, Mantine) — ADR 0008
 packages/
   core/              pure domain logic shared by server and web (no I/O)

@@ -1,0 +1,287 @@
+/** A device's page: its interfaces and one section per role (RTK-5, RTK-6). */
+import { Anchor, Button, Card, Group, Stack, Text, Title } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api } from "../api.ts";
+import { DeviceModal } from "../components/device-form.tsx";
+import { InterfaceModal } from "../components/interface-form.tsx";
+import {
+  DeleteButton,
+  Empty,
+  PageHeader,
+  RolePills,
+  WARNING_LABELS,
+  Warning,
+  WithInventory,
+} from "../components/ui.tsx";
+import {
+  type Device,
+  hardwareName,
+  type Interface,
+  type Inventory,
+  send,
+  useCanEdit,
+  useChange,
+  useWorkspaceId,
+  warningsOf,
+} from "../inventory.ts";
+import { DEVICE_ROLE_LABELS, FORM_LABELS, METHOD_LABELS } from "../labels.ts";
+
+export function DevicePage() {
+  const { deviceId } = useParams({ strict: false }) as { deviceId: string };
+  return (
+    <WithInventory>
+      {(inventory) => {
+        const device = inventory.devices.find((d) => d.id === deviceId);
+        return device ? (
+          <Details inventory={inventory} device={device} />
+        ) : (
+          <Empty>There is no such device.</Empty>
+        );
+      }}
+    </WithInventory>
+  );
+}
+
+function Details({ inventory, device }: { inventory: Inventory; device: Device }) {
+  const workspaceId = useWorkspaceId();
+  const navigate = useNavigate();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const deletion = useChange(
+    () =>
+      send(
+        api.workspaces[":workspaceId"].devices[":deviceId"].$delete({
+          param: { workspaceId, deviceId: device.id },
+        }),
+      ),
+    () => navigate({ to: "/workspaces/$workspaceId/devices", params: { workspaceId } }),
+  );
+  const location = inventory.locations.find((l) => l.id === device.locationId);
+  const item = inventory.hardware.find((h) => h.id === device.hardwareId);
+
+  return (
+    <Stack gap="lg">
+      <PageHeader title={device.name}>
+        {canEdit && (
+          <>
+            <Button size="xs" variant="light" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <DeleteButton
+              what={device.name}
+              note="Its interfaces go with it. This can't be undone."
+              deletion={deletion}
+            />
+          </>
+        )}
+      </PageHeader>
+      <Group gap="sm">
+        <Text size="sm" c="dimmed">
+          {FORM_LABELS[device.form]}
+          {location && ` · ${location.name}`}
+        </Text>
+        <RolePills roles={device.roles} />
+      </Group>
+
+      <Card withBorder padding="lg">
+        <Stack gap="md">
+          <Group justify="space-between">
+            <Title order={3}>Interfaces</Title>
+            {canEdit && (
+              <Button
+                size="xs"
+                variant="light"
+                leftSection={<IconPlus size={14} />}
+                onClick={() => setAdding(true)}
+              >
+                Add interface
+              </Button>
+            )}
+          </Group>
+          {device.interfaces.length === 0 && (
+            <Text size="sm" c="dimmed">
+              Not in any network yet.
+            </Text>
+          )}
+          {device.interfaces.map((entry) => (
+            <InterfaceRow key={entry.id} inventory={inventory} device={device} entry={entry} />
+          ))}
+        </Stack>
+      </Card>
+
+      {device.roles.map((role) => (
+        <Card key={role} withBorder padding="lg">
+          <Stack gap="xs">
+            <Title order={3}>{DEVICE_ROLE_LABELS[role]}</Title>
+            <RoleSection inventory={inventory} device={device} role={role} />
+          </Stack>
+        </Card>
+      ))}
+
+      {item && (
+        <Card withBorder padding="lg">
+          <Stack gap="xs">
+            <Title order={3}>Hardware</Title>
+            <Anchor
+              renderRoot={(props) => (
+                <Link
+                  to="/workspaces/$workspaceId/hardware/$hardwareId"
+                  params={{ workspaceId, hardwareId: item.id }}
+                  {...props}
+                />
+              )}
+            >
+              {hardwareName(item)}
+            </Anchor>
+          </Stack>
+        </Card>
+      )}
+      {device.notes && (
+        <Card withBorder padding="lg">
+          <Stack gap="xs">
+            <Title order={3}>Notes</Title>
+            <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+              {device.notes}
+            </Text>
+          </Stack>
+        </Card>
+      )}
+      {editing && (
+        <DeviceModal inventory={inventory} device={device} onClose={() => setEditing(false)} />
+      )}
+      {adding && (
+        <InterfaceModal inventory={inventory} device={device} onClose={() => setAdding(false)} />
+      )}
+    </Stack>
+  );
+}
+
+const ROLE_TEXT = {
+  server: "Services that run here will be listed from version 0.3.",
+  client: "A device that is only a client is not monitored.",
+  switch: "What is plugged in will be listed from version 0.5.",
+  access_point: "Wi-Fi networks it broadcasts will be listed from version 0.5.",
+  storage: "Its disks and shares will be listed from version 0.6.",
+} as const;
+
+function RoleSection({
+  inventory,
+  device,
+  role,
+}: {
+  inventory: Inventory;
+  device: Device;
+  role: Device["roles"][number];
+}) {
+  if (role !== "router" && role !== "internet_gateway") {
+    return (
+      <Text size="sm" c="dimmed">
+        {ROLE_TEXT[role]}
+      </Text>
+    );
+  }
+  const networks = inventory.networks.filter((network) =>
+    device.interfaces.some((entry) => entry.gateway && entry.networkId === network.id),
+  );
+  return (
+    <Text size="sm">
+      {networks.length > 0
+        ? `Gateway of ${networks.map((n) => n.name).join(", ")}.`
+        : "Not marked as the gateway of a network. Edit an interface to do that."}
+    </Text>
+  );
+}
+
+function InterfaceRow({
+  inventory,
+  device,
+  entry,
+}: {
+  inventory: Inventory;
+  device: Device;
+  entry: Interface;
+}) {
+  const workspaceId = useWorkspaceId();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState(false);
+  const removal = useChange(() =>
+    send(
+      api.workspaces[":workspaceId"].devices[":deviceId"].interfaces[":interfaceId"].$delete({
+        param: { workspaceId, deviceId: device.id, interfaceId: entry.id },
+      }),
+    ),
+  );
+  const network = inventory.networks.find((n) => n.id === entry.networkId);
+  if (!network) return null;
+  const warnings = warningsOf(inventory, network).filter((w) => w.deviceId === device.id);
+  const label = `interface in ${network.name}`;
+
+  return (
+    <Group justify="space-between" align="flex-start" wrap="nowrap">
+      <Stack gap={4}>
+        <Group gap="xs">
+          <Anchor
+            fw={600}
+            renderRoot={(props) => (
+              <Link
+                to="/workspaces/$workspaceId/networks/$networkId"
+                params={{ workspaceId, networkId: network.id }}
+                {...props}
+              />
+            )}
+          >
+            {network.name}
+          </Anchor>
+          <Text size="sm" c="dimmed">
+            {[entry.name, entry.hostname, entry.gateway && "Gateway"].filter(Boolean).join(" · ")}
+          </Text>
+        </Group>
+        {entry.addresses.map(({ address, method }) => (
+          <Group key={address} gap="xs">
+            <Text size="sm" ff="monospace">
+              {address}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {METHOD_LABELS[method]}
+            </Text>
+            {warnings
+              .filter((w) => w.address === address)
+              .map((w) => (
+                <Warning key={w.kind} label={WARNING_LABELS[w.kind]} />
+              ))}
+          </Group>
+        ))}
+        {entry.mac && (
+          <Text size="sm" ff="monospace" c="dimmed">
+            {entry.mac}
+          </Text>
+        )}
+      </Stack>
+      {canEdit && (
+        <Group gap="xs" wrap="nowrap">
+          <Button
+            size="xs"
+            variant="subtle"
+            color="gray"
+            aria-label={`Edit ${label}`}
+            onClick={() => setEditing(true)}
+          >
+            Edit
+          </Button>
+          <DeleteButton what={label} deletion={removal} />
+        </Group>
+      )}
+      {editing && (
+        <InterfaceModal
+          inventory={inventory}
+          device={device}
+          entry={entry}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </Group>
+  );
+}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  addressWarnings,
+  compareAddresses,
+  inRanges,
+  isPrivateMac,
+  normalizeIp,
+  normalizeMac,
+  parseCidr,
+} from "./net.ts";
+
+describe("addresses", () => {
+  it("writes them in their canonical form", () => {
+    expect(normalizeIp(" 192.0.2.10 ")).toBe("192.0.2.10");
+    expect(normalizeIp("2001:0DB8:0000:0000:0000:0000:0000:0001")).toBe("2001:db8::1");
+    expect(normalizeIp("::")).toBe("::");
+    expect(normalizeIp("::ffff:192.0.2.1")).toBe("::ffff:c000:201");
+  });
+
+  it("refuses what is none", () => {
+    for (const text of ["", "192.0.2", "192.0.2.256", "192.0.02.1", "1::2::3", "2001:db8:1", "x"]) {
+      expect(normalizeIp(text), text).toBeNull();
+    }
+    expect(parseCidr("192.0.2.0")).toBeNull();
+    expect(parseCidr("192.0.2.0/33")).toBeNull();
+  });
+
+  it("knows what a range contains", () => {
+    expect(inRanges("192.0.2.10", ["192.0.2.0/24"])).toBe(true);
+    expect(inRanges("198.51.100.10", ["192.0.2.0/24", "2001:db8::/32"])).toBe(false);
+    expect(inRanges("2001:db8::10", ["2001:db8::/64"])).toBe(true);
+  });
+
+  it("sorts by number, IPv4 first", () => {
+    expect(["2001:db8::1", "192.0.2.10", "192.0.2.9"].sort(compareAddresses)).toEqual([
+      "192.0.2.9",
+      "192.0.2.10",
+      "2001:db8::1",
+    ]);
+  });
+
+  it("points out addresses outside the ranges and used twice", () => {
+    const warnings = addressWarnings({
+      ranges: ["192.0.2.0/24"],
+      addresses: [
+        { address: "192.0.2.10", deviceId: "a" },
+        { address: "192.0.2.10", deviceId: "b" },
+        { address: "198.51.100.1", deviceId: "c" },
+        // No IPv6 range is documented, so this can't be judged.
+        { address: "2001:db8::1", deviceId: "c" },
+      ],
+    });
+    expect(warnings).toEqual([
+      { address: "192.0.2.10", deviceId: "a", kind: "duplicate" },
+      { address: "192.0.2.10", deviceId: "b", kind: "duplicate" },
+      { address: "198.51.100.1", deviceId: "c", kind: "outside" },
+    ]);
+  });
+});
+
+describe("MAC addresses", () => {
+  it("reads the usual spellings", () => {
+    for (const text of ["00:00:5E:00:53:01", "00-00-5e-00-53-01", "0000.5e00.5301"]) {
+      expect(normalizeMac(text), text).toBe("00:00:5e:00:53:01");
+    }
+    expect(normalizeMac("00:00:5e:00:53")).toBeNull();
+  });
+
+  it("tells made-up ones apart", () => {
+    expect(isPrivateMac("02:00:5e:00:53:01")).toBe(true);
+    expect(isPrivateMac("da:a1:19:00:00:01")).toBe(true);
+    expect(isPrivateMac("00:00:5e:00:53:01")).toBe(false);
+  });
+});

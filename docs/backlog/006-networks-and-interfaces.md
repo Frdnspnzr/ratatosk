@@ -3,7 +3,7 @@
 id: RTK-6
 title: Networks and interfaces
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Networks, Devices]
 milestone: "0.2"

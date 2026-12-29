@@ -3,10 +3,19 @@
  * - Everything a user can see belongs to exactly one workspace.
  * - Platform tables (users, auth, workspaces, invitations) come first, domain tables after them.
  */
-import type { ProbeInterface } from "@ratatosk/core";
+import {
+  DEVICE_FORMS,
+  DEVICE_ROLES,
+  HARDWARE_CONDITIONS,
+  type InterfaceAddress,
+  NETWORK_KINDS,
+  type ProbeInterface,
+} from "@ratatosk/core";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -234,10 +243,169 @@ export const probes = pgTable(
     version: text().notNull(),
     /** The networks it is in, as of the last report. */
     interfaces: jsonb().$type<ProbeInterface[]>().notNull(),
+    /** False for probes of a version that can't scan yet. */
+    canScan: boolean().notNull().default(false),
     /** Start of the current connection, or of the last one. */
     connectedSince: timestamp({ withTimezone: true }).notNull(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.workspaceId, t.name)],
+);
+
+const workspaceId = () =>
+  uuid()
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" });
+const freeText = () => text().notNull().default("");
+
+export const locations = pgTable(
+  "locations",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("locations_name").on(t.workspaceId, sql`lower(${t.name})`)],
+);
+
+export const hardwareCondition = pgEnum("hardware_condition", HARDWARE_CONDITIONS);
+
+/** Something that was bought (GLOSSARY.md). */
+export const hardware = pgTable(
+  "hardware",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    category: text().notNull(),
+    manufacturer: freeText(),
+    model: freeText(),
+    serialNumber: freeText(),
+    purchaseDate: date(),
+    /** Minor units of `currency`. */
+    priceMinor: bigint({ mode: "number" }),
+    currency: text(),
+    seller: freeText(),
+    warrantyEnd: date(),
+    // No action (not restrict): deleting a workspace removes both in one statement.
+    locationId: uuid().references(() => locations.id),
+    condition: hardwareCondition().notNull().default("in_use"),
+    quantity: integer().notNull().default(1),
+    notes: freeText(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+export const deviceForm = pgEnum("device_form", DEVICE_FORMS);
+export const deviceRole = pgEnum("device_role", DEVICE_ROLES);
+
+export const devices = pgTable(
+  "devices",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    form: deviceForm().notNull(),
+    roles: deviceRole().array().notNull(),
+    locationId: uuid().references(() => locations.id),
+    hardwareId: uuid().references(() => hardware.id, { onDelete: "set null" }),
+    notes: freeText(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+export const networkKind = pgEnum("network_kind", NETWORK_KINDS);
+
+export const networks = pgTable(
+  "networks",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    kind: networkKind().notNull(),
+    /** CIDR ranges, IPv4 and IPv6. */
+    ranges: text().array().notNull(),
+    vlanId: integer(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    uniqueIndex("networks_one_internet").on(t.workspaceId).where(sql`${t.kind} = 'internet'`),
+  ],
+);
+
+/** A device's presence in exactly one network (GLOSSARY.md). */
+export const interfaces = pgTable(
+  "interfaces",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    deviceId: uuid()
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    networkId: uuid()
+      .notNull()
+      .references(() => networks.id),
+    name: freeText(),
+    mac: text(),
+    hostname: freeText(),
+    /** The device is the network's gateway through this interface. */
+    gateway: boolean().notNull().default(false),
+    addresses: jsonb().$type<InterfaceAddress[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.deviceId),
+    uniqueIndex("interfaces_one_gateway").on(t.networkId).where(sql`${t.gateway}`),
+  ],
+);
+
+export const scanStatus = pgEnum("scan_status", ["pending", "running", "done", "failed"]);
+
+export const scans = pgTable(
+  "scans",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    probeId: uuid()
+      .notNull()
+      .references(() => probes.id, { onDelete: "cascade" }),
+    status: scanStatus().notNull().default("pending"),
+    ranges: text().array().notNull(),
+    error: freeText(),
+    createdAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.workspaceId), index().on(t.probeId)],
+);
+
+/**
+ * What scans have found, one row per thing in the network, kept between scans so that ignoring and
+ * assigning last (ADR 0107).
+ */
+export const discoveredHosts = pgTable(
+  "discovered_hosts",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    /** The latest one; a randomized MAC changes. */
+    mac: text().notNull(),
+    addresses: text().array().notNull(),
+    hostname: freeText(),
+    ignored: boolean().notNull().default(false),
+    /** The device it was created as or assigned to. */
+    deviceId: uuid().references(() => devices.id, { onDelete: "set null" }),
+    scanId: uuid().references(() => scans.id, { onDelete: "set null" }),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex().on(t.workspaceId, t.mac)],
 );

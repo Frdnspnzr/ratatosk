@@ -3,7 +3,7 @@
 id: RTK-9
 title: Search everything
 type: Feature
-status: Backlog
+status: Implemented
 priority: medium
 labels: [UI]
 milestone: "0.2"

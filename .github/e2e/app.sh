@@ -106,6 +106,11 @@ wait_for "probe is connected" "curl -fsS -b $jar $base/api/workspaces/$workspace
   "$base/api/probe/report")" = 401 ]
 echo "✓ a probe without the token is refused"
 
+# Discovery (ADR 0107): a real scan of this machine's network. Linux only (/proc/net/arp).
+curl -fsS -b "$jar" -X POST -H "origin: $base" "$base/api/workspaces/$workspace/discovery/scans"
+wait_for "the probe scans its network" "curl -fsS -b $jar $base/api/workspaces/$workspace/discovery |
+  jq -e '.scans[0].status == \"done\" and (.hosts | length) > 0'"
+
 # State-changing requests only from the app's own origin (ADR 0026), over a real HTTP connection
 # with the owner's cookie. The route is harmless: an unknown invitation answers 404 once the guard
 # lets the request through.

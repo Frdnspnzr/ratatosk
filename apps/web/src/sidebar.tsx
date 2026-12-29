@@ -1,9 +1,11 @@
 import {
   Anchor,
   Avatar,
+  Box,
   Group,
   Image,
   Indicator,
+  Kbd,
   Menu,
   NavLink,
   ScrollArea,
@@ -17,6 +19,7 @@ import {
   IconChevronRight,
   IconFolders,
   IconLogout,
+  IconSearch,
   IconSelector,
   IconSettings,
   IconShieldLock,
@@ -25,6 +28,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { fetchSystem, systemQueryKey, updateAvailable } from "./routes/system-query.ts";
+import { openSearch } from "./search.tsx";
 import { DASHBOARD, SECTION_GROUPS, type Section } from "./sections.ts";
 import { meQuery, signOut } from "./session.ts";
 import classes from "./sidebar.module.css";
@@ -49,6 +53,18 @@ export function Sidebar({ workspaceId }: { workspaceId: string | undefined }) {
       <Group h={60} px="md" style={{ flexShrink: 0 }}>
         <Brand />
       </Group>
+      {workspaceId && (
+        <Box px="xs" pb="xs">
+          <NavLink
+            component="button"
+            className={classes.link}
+            label="Search"
+            leftSection={<IconSearch size={17} stroke={1.6} />}
+            rightSection={<Kbd size="xs">/</Kbd>}
+            onClick={openSearch}
+          />
+        </Box>
+      )}
       <ScrollArea flex={1} px="xs" type="scroll">
         {workspaceId && (
           <Stack component="nav" aria-label="Main" gap={2} pb="md">
@@ -99,11 +115,8 @@ function SectionLink({ section, workspaceId }: { section: Section; workspaceId: 
             {...props}
           />
         ) : (
-          <Link
-            to="/workspaces/$workspaceId/$section"
-            params={{ workspaceId, section: section.path }}
-            {...props}
-          />
+          // The path itself: built areas have their own route, the others share `/$section`.
+          <Link to={`/workspaces/${workspaceId}/${section.path}`} {...props} />
         )
       }
     />

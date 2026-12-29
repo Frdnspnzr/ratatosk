@@ -3,7 +3,7 @@
 id: RTK-4
 title: Locations
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Inventory]
 milestone: "0.2"

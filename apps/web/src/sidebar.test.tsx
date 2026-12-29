@@ -76,10 +76,10 @@ describe("app shell", () => {
 
   it("says what an area will show while it isn't built", async () => {
     const { nav } = await open("/workspaces/w1");
-    await userEvent.click(nav.getByRole("link", { name: "Devices" }));
-    expect(await screen.findByRole("heading", { name: "Devices" })).toBeTruthy();
+    await userEvent.click(nav.getByRole("link", { name: "Services" }));
+    expect(await screen.findByRole("heading", { name: "Services" })).toBeTruthy();
     expect(screen.getByText(/Planned for version/)).toBeTruthy();
-    expect(nav.getByRole("link", { current: "page" }).textContent).toBe("Devices");
+    expect(nav.getByRole("link", { current: "page" }).textContent).toBe("Services");
   });
 
   it("goes to the dashboard for an unknown area", async () => {

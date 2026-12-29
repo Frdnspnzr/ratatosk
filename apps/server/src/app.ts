@@ -13,6 +13,7 @@ import { authMiddleware, type SessionEnv } from "./auth/middleware.ts";
 import { sessionRoutes, userAdminRoutes } from "./auth/routes.ts";
 import type { Database } from "./db/client.ts";
 import { users, workspaceMembers, workspaces } from "./db/schema.ts";
+import { inventoryRoutes } from "./inventory/routes.ts";
 import { clientIpMiddleware, type TrustedProxies, trustedProxies } from "./lib/client-ip.ts";
 import type { Today } from "./lib/clock.ts";
 import { type CsrfLog, csrfMiddleware } from "./lib/csrf.ts";
@@ -216,8 +217,8 @@ export function createApi({
       .route("/probe", probeReportRoutes({ db, token: probeToken, singlePerson, now }))
       .route("/workspaces", workspaceRoutes({ db, appUrl, singlePerson, mw }))
       .route("/workspaces", probeRoutes({ db, configured: !!probeToken, version, now, mw }))
-    // Domain routes: one `.route("/workspaces", …Routes({ db, mw }))` per area, see
-    // workspaces/routes.ts for the access checks.
+      // The domain (devices, networks, hardware, discovery): inventory/routes.ts.
+      .route("/workspaces", inventoryRoutes({ db, now, mw }))
   );
 }
 
@@ -228,6 +229,8 @@ export function createApp(deps: AppDeps) {
   const limit = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (c) => c.json({ error: "payload_too_large" }, 413) });
   const publicLimit = limit(64 * 1024);
+  // A scan's result: up to a thousand hosts.
+  const scanLimit = limit(512 * 1024);
   const generalLimit = limit(1024 * 1024);
   const app = new Hono()
     .use(
@@ -252,7 +255,8 @@ export function createApp(deps: AppDeps) {
     )
     .use("/api/auth/*", publicLimit)
     .use("/api/invitations/*", publicLimit)
-    .use("/api/probe/*", publicLimit)
+    .use("/api/probe/report", publicLimit)
+    .use("/api/probe/scans/*", scanLimit)
     .use("/api/*", generalLimit)
     // Before everything under /api, better-auth's routes included (ADR 0026).
     .use("/api/*", csrfMiddleware({ appUrl: deps.appUrl, log: deps.log }))
