@@ -2,7 +2,7 @@
 
 # Base images are pinned by digest (the tag is only for humans and Dependabot, which moves both),
 # so what ends up in an image that runs as root on the host can't change under us (ADR 0025).
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 # Node 25+ no longer ships Corepack, so it is installed explicitly.
 RUN npm install --global corepack && corepack enable
 WORKDIR /app
