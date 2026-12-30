@@ -43,9 +43,11 @@ export function ThingStatusLine({ id }: { id: string }) {
   const entry = report.data?.things[id];
   if (!entry?.status) return null;
   const names = new Map([
-    ...[...(inventory?.devices ?? []), ...(inventory?.clusters ?? [])].map(
-      (thing) => [thing.id, thing.name] as const,
-    ),
+    ...[
+      ...(inventory?.devices ?? []),
+      ...(inventory?.clusters ?? []),
+      ...(inventory?.storages ?? []),
+    ].map((thing) => [thing.id, thing.name] as const),
     ...(inventory
       ? inventory.services.map((s) => [s.id, serviceLabel(inventory, s)] as const)
       : []),
@@ -68,7 +70,7 @@ export function PauseButton({
   kind,
   thing,
 }: {
-  kind: "device" | "cluster" | "service";
+  kind: "device" | "cluster" | "service" | "storage";
   thing: { id: string; name: string; paused: boolean };
 }) {
   const workspaceId = useWorkspaceId();

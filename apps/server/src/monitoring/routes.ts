@@ -4,13 +4,18 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { clusters, devices, services, statusEvents } from "../db/schema.ts";
+import { clusters, devices, services, statusEvents, storages } from "../db/schema.ts";
 import { changeWorkspace, notFound, refusals } from "../lib/domain.ts";
 import { jsonBody } from "../lib/validate.ts";
 import { refreshStatuses } from "./status.ts";
 
 const RECENT_EVENTS = 30;
-const pausable = { device: devices, cluster: clusters, service: services } as const;
+const pausable = {
+  device: devices,
+  cluster: clusters,
+  service: services,
+  storage: storages,
+} as const;
 
 export function monitoringRoutes({
   db,
@@ -46,7 +51,7 @@ export function monitoringRoutes({
       requireWorkspaceRole("editor"),
       jsonBody(
         z.object({
-          kind: z.enum(["device", "cluster", "service"]),
+          kind: z.enum(["device", "cluster", "service", "storage"]),
           id: z.uuid(),
           paused: z.boolean(),
         }),

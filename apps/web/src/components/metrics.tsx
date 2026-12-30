@@ -17,7 +17,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { useState } from "react";
 import { api } from "../api.ts";
-import { formatCurveTime, formatDateTime, formatPercent } from "../format.ts";
+import { formatCurveTime, formatDateTime, formatPercent, formatRate } from "../format.ts";
 import { send, useCanEdit, useChange, useWorkspaceId } from "../inventory.ts";
 import { METRIC_LABELS, options, RANGE_LABELS } from "../labels.ts";
 import { ErrorAlert, FormModal } from "./ui.tsx";
@@ -91,6 +91,9 @@ function MetricRow({
   const [editing, setEditing] = useState(false);
   const change = useSettings(deviceId, data);
   const label = METRIC_LABELS[data.metric];
+  // Network metrics are bytes per second; the rest are shares of a whole.
+  const rate = data.metric === "network_in" || data.metric === "network_out";
+  const format = rate ? formatRate : formatPercent;
   const source = data.candidates.find((c) => c.id === data.sourceObjectId);
   const points = data.points.map((p) => ({
     at: p.at,
@@ -104,7 +107,7 @@ function MetricRow({
       <Group justify="space-between" gap="sm">
         <Group gap="sm" align="baseline">
           <Text fw={600}>{label}</Text>
-          {data.value !== null && <Text fw={600}>{formatPercent(data.value)}</Text>}
+          {data.value !== null && <Text fw={600}>{format(data.value)}</Text>}
           <Text size="sm" c="dimmed">
             {!source
               ? "No source"
@@ -115,7 +118,7 @@ function MetricRow({
                   : ""}
           </Text>
         </Group>
-        {canEdit && source && (
+        {canEdit && source && (!rate || data.candidates.length > 1) && (
           <Group gap="xs">
             {data.candidates.length > 1 && (
               <Select
@@ -127,15 +130,17 @@ function MetricRow({
                 onChange={(sourceObjectId) => sourceObjectId && change.mutate({ sourceObjectId })}
               />
             )}
-            <Button
-              size="xs"
-              variant="subtle"
-              color="gray"
-              aria-label={`Thresholds of ${label}`}
-              onClick={() => setEditing(true)}
-            >
-              Thresholds
-            </Button>
+            {!rate && (
+              <Button
+                size="xs"
+                variant="subtle"
+                color="gray"
+                aria-label={`Thresholds of ${label}`}
+                onClick={() => setEditing(true)}
+              >
+                Thresholds
+              </Button>
+            )}
           </Group>
         )}
       </Group>
@@ -153,22 +158,25 @@ function MetricRow({
           connectNulls={false}
           strokeWidth={2}
           areaProps={{ strokeWidth: 0, fillOpacity: 0.2 }}
-          yAxisProps={{ domain: [0, 100], ticks: [0, 50, 100], width: 44 }}
+          yAxisProps={
+            rate
+              ? { width: 80, tickFormatter: formatRate }
+              : { domain: [0, 100], ticks: [0, 50, 100], width: 44 }
+          }
           xAxisProps={{
             tickFormatter: (at: number) => (Number.isFinite(at) ? formatCurveTime(at, range) : ""),
             minTickGap: 32,
           }}
-          unit=" %"
+          unit={rate ? "" : " %"}
           // Also called while nothing is hovered, then without a time.
           tooltipProps={{
             labelFormatter: (at) =>
               Number.isFinite(Number(at)) ? formatDateTime(new Date(Number(at))) : "",
           }}
-          valueFormatter={(value: number | number[]) =>
-            Array.isArray(value)
-              ? value.map((v) => Math.round(v)).join(" – ")
-              : `${Math.round(value)}`
-          }
+          valueFormatter={(value: number | number[]) => {
+            const one = (v: number) => (rate ? formatRate(v) : `${Math.round(v)}`);
+            return Array.isArray(value) ? value.map(one).join(" – ") : one(value);
+          }}
         />
       )}
       {!measured && source && (

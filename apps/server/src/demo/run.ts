@@ -331,7 +331,7 @@ function simulateProbe(serverUrl: string, token: string) {
   setInterval(report, PROBE_REPORT_SECONDS * 1000);
 }
 
-/** Reads the made-up sources once a minute: there is no Proxmox VE or AdGuard Home to ask. */
+/** Reads the made-up sources once a minute: there is nothing real to ask. */
 function simulateSources(databaseUrl: string, secret: string) {
   const client = postgres(databaseUrl, { max: 2, onnotice: () => {} });
   const db = drizzle(client, drizzleOptions) as unknown as Database;

@@ -28,7 +28,7 @@ and checks; `…/status` returns every status with its causes and the last 30 ch
 
 ## Status
 
-[ADR 0104](../adr/0104-status-model.md), as pure functions in
+[ADR 0104](../adr/0104-status-model.md) (for [storage](storage.md#status) too), as pure functions in
 [`status.ts`](../../packages/core/src/status.ts). Something without checks and without a status from
 below has none and isn't shown on the dashboard. Pausing a thing also pauses what depends on it.
 

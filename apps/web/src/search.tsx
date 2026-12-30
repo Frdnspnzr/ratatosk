@@ -5,6 +5,7 @@ import { searchEntries } from "@ratatosk/core";
 import {
   IconBox,
   IconCpu,
+  IconDatabase,
   IconPlug,
   IconReceipt2,
   IconSearch,
@@ -63,6 +64,12 @@ function entries(inventory: Inventory) {
       name: point.name,
       terms: [],
     })),
+    ...inventory.storages.map((storage) => ({
+      id: storage.id,
+      kind: "storage" as const,
+      name: storage.name,
+      terms: [],
+    })),
     ...inventory.hardware.map((item) => ({
       id: item.id,
       kind: "hardware" as const,
@@ -80,6 +87,7 @@ const KINDS = {
   cluster: { label: "Cluster", icon: IconCpu },
   wifi: { label: "Wi-Fi", icon: IconWifi },
   point: { label: "Connection point", icon: IconPlug },
+  storage: { label: "Storage", icon: IconDatabase },
 } as const;
 
 export function Search({ workspaceId }: { workspaceId: string }) {
@@ -103,6 +111,11 @@ export function Search({ workspaceId }: { workspaceId: string }) {
       navigate({
         to: "/workspaces/$workspaceId/services/$serviceId",
         params: { workspaceId, serviceId: id },
+      });
+    } else if (kind === "storage") {
+      navigate({
+        to: "/workspaces/$workspaceId/storage/$storageId",
+        params: { workspaceId, storageId: id },
       });
     } else if (kind === "wifi") {
       navigate({ to: "/workspaces/$workspaceId/wifi", params: { workspaceId } });

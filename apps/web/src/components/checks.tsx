@@ -31,7 +31,12 @@ import { StatusMark } from "./status.tsx";
 import { DeleteButton, ErrorAlert, FormModal } from "./ui.tsx";
 
 type Config = Check["config"];
-type Target = { deviceId: string; serviceId: null } | { serviceId: string; deviceId: null };
+/** Exactly one of them is set. */
+interface Target {
+  deviceId: string | null;
+  serviceId: string | null;
+  storageId: string | null;
+}
 
 /** An interface a target can be taken from, with a name to choose it by. */
 export type CheckInterface = TargetInterface & { label: string };
@@ -349,8 +354,11 @@ export function ChecksCard({
   const workspaceId = useWorkspaceId();
   const isOwner = useIsOwner();
   const [adding, setAdding] = useState(false);
-  const own = checks.filter((c) =>
-    target.deviceId ? c.deviceId === target.deviceId : c.serviceId === target.serviceId,
+  const own = checks.filter(
+    (c) =>
+      c.deviceId === target.deviceId &&
+      c.serviceId === target.serviceId &&
+      c.storageId === target.storageId,
   );
   const have = new Set(own.map((c) => describeCheck(c.config, interfaces)));
   const accept = useChange((config: Config) =>

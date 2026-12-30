@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
 import { PauseButton, StatusMark, ThingStatusLine } from "../components/status.tsx";
+import { StorageLink } from "../components/storages.tsx";
 import { DeleteButton, Empty, FormModal, PageHeader, WithInventory } from "../components/ui.tsx";
 import {
   type Cluster,
@@ -97,6 +98,7 @@ function ClusterCard({ inventory, cluster }: { inventory: Inventory; cluster: Cl
   );
   const nodes = inventory.devices.filter((d) => d.nodeOfId === cluster.id);
   const guests = inventory.devices.filter((d) => d.runsOnClusterId === cluster.id);
+  const storages = inventory.storages.filter((s) => s.clusterId === cluster.id);
   const nameOf = (id: string | null) => inventory.devices.find((d) => d.id === id)?.name;
   return (
     <Card withBorder padding="lg">
@@ -140,6 +142,18 @@ function ClusterCard({ inventory, cluster }: { inventory: Inventory; cluster: Cl
             return <Member key={guest.id} device={guest} note={node && `on ${node}`} />;
           })}
         </Stack>
+        {storages.length > 0 && (
+          <>
+            <Text size="xs" fw={600} c="dimmed">
+              Storage
+            </Text>
+            <Stack gap={4} pl="lg">
+              {storages.map((storage) => (
+                <StorageLink key={storage.id} storage={storage} />
+              ))}
+            </Stack>
+          </>
+        )}
       </Stack>
       {editing && (
         <ClusterModal inventory={inventory} cluster={cluster} onClose={() => setEditing(false)} />

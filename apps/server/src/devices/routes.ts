@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { checks, devices, interfaces, networks, services } from "../db/schema.ts";
+import { checks, devices, interfaces, networks, services, storages } from "../db/schema.ts";
 import { hardwareInput, insertHardware } from "../hardware/input.ts";
 import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
@@ -131,6 +131,17 @@ export function deviceRoutes({
         const used = [...guests, ...hosted].map((row) => row.name);
         if (used.length > 0) {
           throw conflict("in_use", `${listNames(used)} run on it.`);
+        }
+        const attached = await tx
+          .select({ name: storages.name })
+          .from(storages)
+          .where(eq(storages.deviceId, id))
+          .orderBy(storages.name);
+        if (attached.length > 0) {
+          throw conflict(
+            "in_use",
+            `${listNames(attached.map((s) => s.name))} attached to it. Delete or move that first.`,
+          );
         }
         await tx.delete(devices).where(eq(devices.id, id));
       });

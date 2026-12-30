@@ -17,6 +17,7 @@ import { InterfaceModal } from "../components/interface-form.tsx";
 import { MetricsCard } from "../components/metrics.tsx";
 import { ServiceModal, ServiceTree } from "../components/services.tsx";
 import { PauseButton, ThingStatusLine } from "../components/status.tsx";
+import { StorageLink, StorageModal, Usage } from "../components/storages.tsx";
 import {
   DeleteButton,
   Empty,
@@ -140,7 +141,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
 
       {!(device.roles.length === 1 && device.roles[0] === "client") && (
         <ChecksCard
-          target={{ deviceId: device.id, serviceId: null }}
+          target={{ deviceId: device.id, serviceId: null, storageId: null }}
           checks={inventory.checks}
           interfaces={device.interfaces.map((entry) => ({
             ...entry,
@@ -161,6 +162,16 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
       {!(device.roles.length === 1 && device.roles[0] === "client") &&
         (device.roles.includes("server") || device.sources.length > 0) && (
           <MetricsCard deviceId={device.id} />
+        )}
+
+      {!device.roles.includes("storage") &&
+        inventory.storages.some((s) => s.deviceId === device.id) && (
+          <Card withBorder padding="lg">
+            <Stack gap="xs">
+              <Title order={3}>Storage</Title>
+              <StorageSection inventory={inventory} device={device} />
+            </Stack>
+          </Card>
         )}
 
       {device.roles.map((role) => (
@@ -212,7 +223,6 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
 
 const ROLE_TEXT = {
   client: "A device that is only a client is not monitored.",
-  storage: "Its disks and shares will be listed from version 0.6.",
 } as const;
 
 function RoleSection({
@@ -225,6 +235,7 @@ function RoleSection({
   role: Device["roles"][number];
 }) {
   if (role === "server") return <ServerSection inventory={inventory} device={device} />;
+  if (role === "storage") return <StorageSection inventory={inventory} device={device} />;
   if (role === "switch") {
     const cables = inventory.connections.filter((c) => [c.a.id, c.b.id].includes(device.id));
     return (
@@ -259,6 +270,45 @@ function RoleSection({
         ? `Gateway of ${networks.map((n) => n.name).join(", ")}.`
         : "Not marked as the gateway of a network. Edit an interface to do that."}
     </Text>
+  );
+}
+
+/** The disks, shares and volumes attached to it. */
+function StorageSection({ inventory, device }: { inventory: Inventory; device: Device }) {
+  const canEdit = useCanEdit();
+  const [adding, setAdding] = useState(false);
+  const attached = inventory.storages.filter((s) => s.deviceId === device.id);
+  return (
+    <Stack gap="xs" align="flex-start">
+      {attached.length === 0 && (
+        <Text size="sm" c="dimmed">
+          No storage documented here yet.
+        </Text>
+      )}
+      {attached.map((storage) => (
+        <Group key={storage.id} gap="lg">
+          <StorageLink storage={storage} />
+          <Usage storage={storage} />
+        </Group>
+      ))}
+      {canEdit && (
+        <Button
+          size="xs"
+          variant="light"
+          leftSection={<IconPlus size={14} />}
+          onClick={() => setAdding(true)}
+        >
+          Add storage
+        </Button>
+      )}
+      {adding && (
+        <StorageModal
+          inventory={inventory}
+          initialPlace={`d:${device.id}`}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </Stack>
   );
 }
 

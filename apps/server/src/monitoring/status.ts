@@ -13,13 +13,15 @@ import {
   checks,
   clusters,
   devices,
+  serviceStorages,
   services,
   statusEvents,
+  storages,
   thingStatuses,
   workspaces,
 } from "../db/schema.ts";
 import { changeWorkspace } from "../lib/domain.ts";
-import { findings, loadObjects, loadSettings } from "../sources/objects.ts";
+import { findings, loadObjects, loadSettings, storageFindings } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
@@ -28,9 +30,15 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
   const serviceRows = await tx.select().from(services).where(eq(services.workspaceId, workspaceId));
   const checkRows = await tx.select().from(checks).where(eq(checks.workspaceId, workspaceId));
 
+  const storageRows = await tx.select().from(storages).where(eq(storages.workspaceId, workspaceId));
+  const uses = await tx
+    .select()
+    .from(serviceStorages)
+    .where(eq(serviceStorages.workspaceId, workspaceId));
+
   const states = new Map<string, CheckState[]>();
   for (const check of checkRows) {
-    const target = (check.deviceId ?? check.serviceId) as string;
+    const target = (check.deviceId ?? check.serviceId ?? check.storageId) as string;
     const state = currentState({ ...check, state: check.state as CheckState | null }, now);
     states.set(target, [...(states.get(target) ?? []), state]);
   }
@@ -41,6 +49,10 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
     if (device.roles.length === 1 && device.roles[0] === "client") continue;
     const found = findings(device.id, objects, settings, now).map((finding) => finding.state);
     if (found.length > 0) states.set(device.id, [...(states.get(device.id) ?? []), ...found]);
+  }
+  for (const storage of storageRows) {
+    const found = storageFindings(storage, objects, now).map((finding) => finding.state);
+    if (found.length > 0) states.set(storage.id, [...(states.get(storage.id) ?? []), ...found]);
   }
   const own = (id: string) => worstState(states.get(id) ?? []);
   const present = (...ids: (string | null)[]) => ids.filter((id): id is string => id !== null);
@@ -76,7 +88,19 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
       kind: "service",
       own: own(service.id),
       paused: service.paused,
-      dependsOn: present(service.hostId, service.parentId),
+      dependsOn: [
+        ...present(service.hostId, service.parentId),
+        ...uses.filter((use) => use.serviceId === service.id).map((use) => use.storageId),
+      ],
+    });
+  }
+  for (const storage of storageRows) {
+    add(storage.name, {
+      id: storage.id,
+      kind: "storage",
+      own: own(storage.id),
+      paused: storage.paused,
+      dependsOn: present(storage.deviceId, storage.clusterId),
     });
   }
   return { things, names };

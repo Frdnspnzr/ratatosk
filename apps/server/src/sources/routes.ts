@@ -24,9 +24,11 @@ import {
   networks,
   sourceObjects,
   sources,
+  storages,
 } from "../db/schema.ts";
 import { assertDeviceLinks } from "../devices/input.ts";
 import { SourceError } from "../integrations/common.ts";
+import { HETZNER_CLOUD_URL } from "../integrations/hetzner/index.ts";
 import { changeWorkspace, conflict, notFound, Refusal, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import type { SecretBox } from "../lib/secret-box.ts";
@@ -63,8 +65,8 @@ const address = z
 
 const settings = z.object({
   kind: z.enum(SOURCE_KINDS),
-  url: address,
-  username: z.string().trim().min(1).max(200),
+  url: address.optional(),
+  username: z.string().trim().max(200).default(""),
   /** Left out when editing: the stored one stays. */
   secret: z.string().max(500).default(""),
   fingerprint: z
@@ -73,7 +75,23 @@ const settings = z.object({
     .nullable()
     .default(null),
 });
-const sourceInput = settings.extend({ name: z.string().trim().min(1).max(100) });
+const named = settings.extend({ name: z.string().trim().min(1).max(100) });
+
+type Input = z.output<typeof settings>;
+
+const hasAddress = (input: Input) => input.kind === "hetzner" || !!(input.url && input.username);
+const ADDRESS_MISSING = { message: "needs an address and a user", path: ["url"] };
+const sourceInput = named.refine(hasAddress, ADDRESS_MISSING);
+const testInput = settings
+  .extend({ sourceId: z.uuid().optional() })
+  .refine(hasAddress, ADDRESS_MISSING);
+
+/** Hetzner is one fixed service: its token is never sent to an address somebody typed in. */
+const complete = <T extends Input>(input: T) =>
+  input.kind === "hetzner"
+    ? { ...input, url: HETZNER_CLOUD_URL, username: "", fingerprint: null }
+    : { ...input, url: input.url as string };
+type Settings = ReturnType<typeof complete<Input>>;
 
 const objectIds = z.array(z.uuid()).min(1).max(2000);
 
@@ -100,7 +118,7 @@ export function sourceRoutes({
    * The credential to use: the one given, or the stored one, which only ever goes where it went
    * before.
    */
-  function secretFor(input: z.output<typeof settings>, stored: SourceRow | undefined) {
+  function secretFor(input: Settings, stored: SourceRow | undefined) {
     if (input.fingerprint && !input.url.startsWith("https:")) {
       throw refused("Only https has a certificate to accept.");
     }
@@ -123,7 +141,7 @@ export function sourceRoutes({
   }
 
   /** Nothing is saved that can't be read. */
-  async function test(input: z.output<typeof settings>, stored?: SourceRow) {
+  async function test(input: Settings, stored?: SourceRow) {
     const secret = secretFor(input, stored);
     try {
       const reading = await readSource(connector, { ...input, secret });
@@ -173,9 +191,9 @@ export function sourceRoutes({
     .post(
       "/:workspaceId/sources/test",
       requireWorkspaceRole("owner"),
-      jsonBody(settings.extend({ sourceId: z.uuid().optional() })),
+      jsonBody(testInput),
       async (c) => {
-        const { sourceId, ...input } = c.req.valid("json");
+        const { sourceId, ...input } = complete(c.req.valid("json"));
         const stored = sourceId ? await find(c.get("workspace").id, sourceId) : undefined;
         const { objects, warnings } = await test(input, stored);
         return c.json({ objects, warnings });
@@ -187,7 +205,7 @@ export function sourceRoutes({
       jsonBody(sourceInput),
       async (c) => {
         const workspaceId = c.get("workspace").id;
-        const input = c.req.valid("json");
+        const input = complete(c.req.valid("json"));
         const { secret } = await test(input);
         const [row] = await db
           .insert(sources)
@@ -204,7 +222,7 @@ export function sourceRoutes({
       jsonBody(sourceInput),
       async (c) => {
         const stored = await find(c.get("workspace").id, c.req.param("sourceId"));
-        const input = c.req.valid("json");
+        const input = complete(c.req.valid("json"));
         if (input.kind !== stored.kind) throw refused("The kind of a source stays.");
         const { secret } = await test(input, stored);
         await db
@@ -230,18 +248,21 @@ export function sourceRoutes({
     .get("/:workspaceId/source-objects", requireWorkspaceRole("viewer"), async (c) => {
       const workspaceId = c.get("workspace").id;
       const at = now();
-      const [objects, deviceRows, interfaceRows, clusterRows] = await Promise.all([
+      const [objects, deviceRows, interfaceRows, clusterRows, storageRows] = await Promise.all([
         loadObjects(db as unknown as Tx, workspaceId),
         db.select().from(devices).where(eq(devices.workspaceId, workspaceId)),
         db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
         db.select().from(clusters).where(eq(clusters.workspaceId, workspaceId)),
+        db.select().from(storages).where(eq(storages.workspaceId, workspaceId)),
       ]);
       const candidates = deviceRows.map((device) => ({
         id: device.id,
         name: device.name,
         macs: interfaceRows.flatMap((e) => (e.deviceId === device.id && e.mac ? e.mac : [])),
       }));
-      const clusterCandidates = clusterRows.map(({ id, name }) => ({ id, name, macs: [] }));
+      const byName = ({ id, name }: { id: string; name: string }) => ({ id, name, macs: [] });
+      const clusterCandidates = clusterRows.map(byName);
+      const storageCandidates = storageRows.map(byName);
       const listed = [...objects].sort(
         (a, b) =>
           a.source.name.localeCompare(b.source.name) ||
@@ -256,19 +277,22 @@ export function sourceRoutes({
             object.kind === "lease"
               ? (interfaceRows.find((e) => e.mac && macs.includes(e.mac))?.deviceId ?? null)
               : object.deviceId;
-          // Only devices that have no object of this source yet can take one.
+          // Only devices and storages that have no object of this source yet can take one.
           const taken = new Set(
-            objects.flatMap((o) => (o.sourceId === object.sourceId ? (o.deviceId ?? []) : [])),
+            objects.flatMap((o) =>
+              o.sourceId === object.sourceId ? (o.deviceId ?? o.storageId ?? []) : [],
+            ),
           );
           const match = { name: object.name, macs };
+          const pool = isStorage(object.kind) ? storageCandidates : candidates;
           const suggestion =
-            owner || object.clusterId
+            owner || object.clusterId || object.storageId
               ? null
               : object.kind === "cluster"
                 ? suggestMatch(match, clusterCandidates)
                 : suggestMatch(
                     match,
-                    candidates.filter((d) => !taken.has(d.id)),
+                    pool.filter((d) => !taken.has(d.id)),
                   );
           return {
             id: object.id,
@@ -287,6 +311,7 @@ export function sourceRoutes({
             gone: object.goneAt !== null,
             deviceId: owner,
             clusterId: object.clusterId,
+            storageId: object.storageId,
             suggestion,
           };
         }),
@@ -368,8 +393,12 @@ export function sourceRoutes({
         );
         const own = assignedTo(await loadObjects(tx, workspaceId), device.id);
         const chosen = await loadSettings(tx, workspaceId);
+        // Not every source has network metrics: without one, they aren't listed as missing.
+        const listed = METRICS.filter(
+          (metric) => !metric.startsWith("network") || candidatesFor(own, metric).length > 0,
+        );
         const metrics = await Promise.all(
-          METRICS.map(async (metric) => {
+          listed.map(async (metric) => {
             const setting = chosen.find((s) => s.deviceId === device.id && s.metric === metric);
             const object = chosenSource(own, metric, setting, at);
             const current = object && isCurrent(object, at);
@@ -502,7 +531,7 @@ async function createFrom(
   locationId: string | null,
 ) {
   const { workspaceId, kind } = object;
-  if (object.deviceId || object.clusterId) {
+  if (object.deviceId || object.clusterId || object.storageId) {
     throw conflict("already_known", `${object.name} is assigned already.`);
   }
   if (object.goneAt) throw conflict("gone", `${object.name} is gone.`);
@@ -518,13 +547,25 @@ async function createFrom(
       .where(eq(sourceObjects.id, object.id));
     return;
   }
+  if (kind === "volume" || kind === "storage_box") {
+    const [row] = await tx
+      .insert(storages)
+      .values({ workspaceId, name, kind })
+      .returning({ id: storages.id });
+    await tx
+      .update(sourceObjects)
+      .set({ storageId: (row as { id: string }).id, ignored: false })
+      .where(eq(sourceObjects.id, object.id));
+    return;
+  }
   const [row] = await tx
     .insert(devices)
     .values({
       workspaceId,
       name,
-      locationId,
-      form: kind === "vm" || kind === "container" ? "virtual" : "physical",
+      // What is rented isn't where the things at home are.
+      locationId: kind === "server" ? null : locationId,
+      form: kind === "server" ? "hosted" : isGuest(kind) ? "virtual" : "physical",
       roles: kind === "lease" ? [] : ["server"],
     })
     .returning({ id: devices.id });
@@ -533,7 +574,8 @@ async function createFrom(
     await addLease(tx, object, deviceId);
     return;
   }
-  for (const nic of object.data.nics ?? []) {
+  if (kind === "server") await addServerInterfaces(tx, object, deviceId);
+  for (const nic of kind === "server" ? [] : (object.data.nics ?? [])) {
     if (nic.mac && (await macTaken(tx, workspaceId, nic.mac))) continue;
     const network = await networkOf(tx, workspaceId, [...nic.addresses].sort(compareAddresses)[0]);
     if (!network) continue;
@@ -559,18 +601,100 @@ async function createFrom(
     .where(eq(sourceObjects.id, object.id));
 }
 
+const isStorage = (kind: SourceObject["kind"]) => kind === "volume" || kind === "storage_box";
+const isGuest = (kind: SourceObject["kind"]) => kind === "vm" || kind === "container";
+
+/** A device or storage takes one object of each source. */
+function assertFree(
+  object: SourceObject,
+  all: readonly SourceObject[],
+  target: { name: string },
+  isOnTarget: (other: SourceObject) => boolean,
+) {
+  const other = all.some(
+    (o) => o.id !== object.id && o.sourceId === object.sourceId && isOnTarget(o),
+  );
+  if (other) {
+    throw conflict(
+      "already_assigned",
+      `${target.name} has an object of ${object.source.name} already.`,
+    );
+  }
+}
+
+/**
+ * The interfaces of a rented server, as far as the device has none in that network yet: its public
+ * address in "Internet", and its private networks, which are created if nothing covers them.
+ */
+async function addServerInterfaces(tx: Tx, object: SourceObject, deviceId: string) {
+  const { workspaceId } = object;
+  for (const nic of object.data.nics ?? []) {
+    if (nic.mac && (await macTaken(tx, workspaceId, nic.mac))) continue;
+    const [ip] = nic.addresses;
+    let network = nic.internet
+      ? (
+          await tx
+            .select()
+            .from(networks)
+            .where(and(eq(networks.workspaceId, workspaceId), eq(networks.kind, "internet")))
+        )[0]
+      : await networkOf(tx, workspaceId, ip);
+    if (!network && nic.network) {
+      [network] = await tx
+        .insert(networks)
+        .values({
+          workspaceId,
+          name: nic.network.name.slice(0, 100),
+          kind: "provider",
+          ranges: [nic.network.range],
+        })
+        .returning();
+    }
+    if (!network) continue;
+    const networkId = network.id;
+    const own = await tx.select().from(interfaces).where(eq(interfaces.deviceId, deviceId));
+    const same = own.find((e) => e.networkId === networkId);
+    if (same) {
+      if (nic.mac && !same.mac) {
+        await tx.update(interfaces).set({ mac: nic.mac }).where(eq(interfaces.id, same.id));
+      }
+      continue;
+    }
+    await tx.insert(interfaces).values({
+      workspaceId,
+      deviceId,
+      networkId,
+      name: nic.name.slice(0, 64),
+      mac: nic.mac,
+      addresses: nic.addresses.map((address) => ({ address, method: "static" as const })),
+    });
+  }
+}
+
 async function assign(
   tx: Tx,
   object: SourceObject,
   all: readonly SourceObject[],
   targetId: string | null,
 ) {
-  const { workspaceId, kind, sourceId } = object;
-  const set = (values: { deviceId?: string | null; clusterId?: string | null }) =>
-    tx.update(sourceObjects).set(values).where(eq(sourceObjects.id, object.id));
+  const { workspaceId, kind } = object;
+  const set = (values: {
+    deviceId?: string | null;
+    clusterId?: string | null;
+    storageId?: string | null;
+  }) => tx.update(sourceObjects).set(values).where(eq(sourceObjects.id, object.id));
   if (kind === "cluster") {
     if (targetId) await findInWorkspace(tx, clusters, workspaceId, targetId, "Cluster");
     await set({ clusterId: targetId });
+    return;
+  }
+  if (isStorage(kind)) {
+    if (targetId) {
+      const storage = await findInWorkspace(tx, storages, workspaceId, targetId, "Storage");
+      assertFree(object, all, storage, (o) => o.storageId === storage.id);
+    }
+    await set({ storageId: targetId });
+    await tx.update(sourceObjects).set({ ignored: false }).where(eq(sourceObjects.id, object.id));
     return;
   }
   if (!targetId) {
@@ -583,12 +707,7 @@ async function assign(
     await addLease(tx, object, device.id);
     return;
   }
-  if (all.some((o) => o.id !== object.id && o.sourceId === sourceId && o.deviceId === device.id)) {
-    throw conflict(
-      "already_assigned",
-      `${device.name} has an object of ${object.source.name} already.`,
-    );
-  }
+  assertFree(object, all, device, (o) => o.deviceId === device.id);
   // What the object is says something about the device it is.
   if (kind === "node" && !device.roles.includes("server")) {
     await tx
@@ -596,8 +715,12 @@ async function assign(
       .set({ roles: ["server", ...device.roles] })
       .where(eq(devices.id, device.id));
   }
-  if ((kind === "vm" || kind === "container") && device.form !== "virtual") {
+  if (isGuest(kind) && device.form !== "virtual") {
     await tx.update(devices).set({ form: "virtual" }).where(eq(devices.id, device.id));
+  }
+  if (kind === "server") {
+    await tx.update(devices).set({ form: "hosted" }).where(eq(devices.id, device.id));
+    await addServerInterfaces(tx, object, device.id);
   }
   await set({ deviceId: device.id });
   await tx.update(sourceObjects).set({ ignored: false }).where(eq(sourceObjects.id, object.id));

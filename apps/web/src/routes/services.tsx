@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { ChecksCard } from "../components/checks.tsx";
 import { ServiceLink, ServiceModal, ServiceTree } from "../components/services.tsx";
 import { PauseButton, ThingStatusLine } from "../components/status.tsx";
+import { StorageLink } from "../components/storages.tsx";
 import { DeleteButton, Empty, PageHeader, WithInventory } from "../components/ui.tsx";
 import {
   type Inventory,
@@ -105,6 +106,7 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
   );
   const parent = inventory.services.find((s) => s.id === service.parentId);
   const manager = inventory.services.find((s) => s.id === service.managedById);
+  const storages = inventory.storages.filter((s) => s.serviceIds.includes(service.id));
 
   return (
     <Stack gap="lg">
@@ -135,6 +137,16 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
                 Managed by
               </Text>
               <ServiceLink service={manager} text={serviceLabel(inventory, manager)} />
+            </Group>
+          )}
+          {storages.length > 0 && (
+            <Group gap="xs">
+              <Text size="sm" c="dimmed">
+                Storage
+              </Text>
+              {storages.map((storage) => (
+                <StorageLink key={storage.id} storage={storage} />
+              ))}
             </Group>
           )}
           {service.urls.map((url) => (
@@ -174,7 +186,7 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
         </Stack>
       </Card>
       <ChecksCard
-        target={{ serviceId: service.id, deviceId: null }}
+        target={{ serviceId: service.id, deviceId: null, storageId: null }}
         checks={inventory.checks}
         suggestions={service.urls.map((url) => ({
           type: "http" as const,

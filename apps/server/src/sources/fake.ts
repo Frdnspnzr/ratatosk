@@ -20,6 +20,95 @@ export interface FakeInfrastructure {
   nodes: { name: string; ip: string; online: boolean }[];
   guests: FakeGuest[];
   leases: { mac: string; ip: string; hostname: string; static: boolean }[];
+  hetzner?: FakeHetzner;
+}
+
+export interface FakeHetzner {
+  networks: { id: number; name: string; range: string }[];
+  servers: {
+    id: number;
+    name: string;
+    status: "running" | "off";
+    publicIp: string;
+    privateNets: { network: number; ip: string; mac: string }[];
+    cores: number;
+    /** Percent of all cores together. */
+    cpu: number;
+    /** Bytes per second. */
+    in: number;
+    out: number;
+  }[];
+  volumes: { id: number; name: string; server: number | null; sizeGb: number }[];
+  storageBoxes: { id: number; name: string; size: number; used: number }[];
+}
+
+const page = (key: string, items: unknown[]) =>
+  Response.json({ [key]: items, meta: { pagination: { next_page: null } } });
+
+function hetzner(world: FakeHetzner, path: string): Response {
+  const metrics = path.match(/^\/v1\/servers\/(\d+)\/metrics$/);
+  if (metrics) {
+    const server = world.servers.find((s) => s.id === Number(metrics[1]));
+    if (!server) return new Response("{}", { status: 404 });
+    const series = (value: number) => ({ values: [[0, String(value)]] });
+    return Response.json({
+      metrics: {
+        time_series: {
+          cpu: series(server.cpu * server.cores),
+          "network.0.bandwidth.in": series(server.in),
+          "network.0.bandwidth.out": series(server.out),
+        },
+      },
+    });
+  }
+  if (path === "/v1/servers") {
+    return page(
+      "servers",
+      world.servers.map((s) => ({
+        id: s.id,
+        name: s.name,
+        status: s.status,
+        public_net: { ipv4: { ip: s.publicIp } },
+        private_net: s.privateNets.map((n) => ({
+          network: n.network,
+          ip: n.ip,
+          mac_address: n.mac,
+        })),
+        server_type: { cores: s.cores },
+      })),
+    );
+  }
+  if (path === "/v1/networks") {
+    return page(
+      "networks",
+      world.networks.map((n) => ({ id: n.id, name: n.name, ip_range: n.range })),
+    );
+  }
+  if (path === "/v1/volumes") {
+    return page(
+      "volumes",
+      world.volumes.map((v) => ({
+        id: v.id,
+        name: v.name,
+        status: "available",
+        server: v.server,
+        size: v.sizeGb,
+      })),
+    );
+  }
+  if (path === "/v1/storage_boxes") {
+    return page(
+      "storage_boxes",
+      world.storageBoxes.map((b) => ({
+        id: b.id,
+        name: b.name,
+        status: "active",
+        storage_box_type: { size: b.size },
+        stats: { size: b.used },
+      })),
+    );
+  }
+  return new Response("{}", { status: 404 });
 }
 
 const GB = 1024 ** 3;
@@ -89,7 +178,7 @@ function proxmox(world: FakeInfrastructure, path: string): unknown {
   }
 }
 
-/** A `fetch` that answers like both systems would about `world`, which may change. */
+/** A `fetch` that answers like the systems would about `world`, which may change. */
 export function fakeFetch(world: FakeInfrastructure): typeof fetch {
   return async (input) => {
     const { pathname } = new URL(String(input));
@@ -97,6 +186,7 @@ export function fakeFetch(world: FakeInfrastructure): typeof fetch {
       const data = proxmox(world, pathname.slice("/api2/json".length));
       return data === undefined ? new Response("{}", { status: 500 }) : Response.json({ data });
     }
+    if (pathname.startsWith("/v1/") && world.hetzner) return hetzner(world.hetzner, pathname);
     if (pathname === "/control/dhcp/status") {
       const lease = ({ mac, ip, hostname }: FakeInfrastructure["leases"][number]) => ({
         mac,

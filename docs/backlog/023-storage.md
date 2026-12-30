@@ -3,7 +3,7 @@
 id: RTK-23
 title: Storage
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Storage]
 milestone: "0.6"

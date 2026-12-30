@@ -11,7 +11,10 @@ import {
   METRICS,
   type Metric,
   type ShownAddress,
+  type StorageLimits,
   thresholdState,
+  usageState,
+  usedPercent,
 } from "@ratatosk/core";
 import { asc, eq } from "drizzle-orm";
 import { metricSettings, sourceObjects, sources } from "../db/schema.ts";
@@ -48,8 +51,9 @@ export const loadSettings = (tx: Tx, workspaceId: string) =>
 export const isCurrent = (object: SourceObject, now: Date) =>
   !object.goneAt && !object.source.error && !isSourceStale(object.source.lastSuccessAt, now);
 
-export const assignedTo = (objects: readonly SourceObject[], deviceId: string) =>
-  objects.filter((object) => object.deviceId === deviceId);
+/** The objects assigned to a device or a storage. */
+export const assignedTo = (objects: readonly SourceObject[], id: string) =>
+  objects.filter((object) => object.deviceId === id || object.storageId === id);
 
 const delivers = (object: SourceObject, metric: Metric) =>
   object.data.metrics?.[metric] !== undefined || object.data.unavailable?.[metric] !== undefined;
@@ -78,11 +82,69 @@ export const candidatesFor = (own: readonly SourceObject[], metric: Metric) =>
 export const thresholdsOf = (metric: Metric, setting: SettingRow | undefined) =>
   setting ? { warnAt: setting.warnAt, downAt: setting.downAt } : DEFAULT_THRESHOLDS[metric];
 
-const METRIC_NAMES: Record<Metric, string> = { cpu: "CPU", memory: "Memory", disk: "Disk" };
+const METRIC_NAMES: Record<Metric, string> = {
+  cpu: "CPU",
+  memory: "Memory",
+  disk: "Disk",
+  network_in: "Network in",
+  network_out: "Network out",
+};
 
 export interface Finding {
   state: CheckState;
   message: string;
+}
+
+/** What a source says about one object, like the answer of a check. */
+function stateFinding(object: SourceObject, now: Date): Finding {
+  const name = object.source.name;
+  if (object.goneAt) return { state: "unknown", message: `${name} no longer has it` };
+  if (!isCurrent(object, now)) return { state: "unknown", message: `${name} can't be read` };
+  if (object.state === "up") return { state: "ok", message: "" };
+  if (object.state === "down") return { state: "down", message: `Not running, says ${name}` };
+  return { state: "unknown", message: `${name} can't tell` };
+}
+
+export interface DeliveredStorage {
+  sourceName: string;
+  /** Null where the source doesn't say, or can't be read. */
+  capacityBytes: number | null;
+  usedBytes: number | null;
+}
+
+/** Size and usage of a storage as its source says them; the capacity stays when it can't be read. */
+export function deliveredStorage(
+  storageId: string,
+  objects: readonly SourceObject[],
+  now: Date,
+): DeliveredStorage | null {
+  const own = assignedTo(objects, storageId);
+  const object = own.find((o) => isCurrent(o, now)) ?? own[0];
+  if (!object) return null;
+  return {
+    sourceName: object.source.name,
+    capacityBytes: object.data.capacityBytes ?? null,
+    usedBytes: isCurrent(object, now) ? (object.data.usedBytes ?? null) : null,
+  };
+}
+
+export function storageFindings(
+  storage: StorageLimits & { id: string },
+  objects: readonly SourceObject[],
+  now: Date,
+): Finding[] {
+  const found = assignedTo(objects, storage.id).map((object) => stateFinding(object, now));
+  const delivered = deliveredStorage(storage.id, objects, now);
+  if (!delivered) return found;
+  const limits = { ...storage, capacityBytes: delivered.capacityBytes ?? storage.capacityBytes };
+  const state = usageState(delivered.usedBytes, limits);
+  if (state === "warning") {
+    const message = limits.capacityBytes
+      ? `${Math.round(usedPercent(delivered.usedBytes as number, limits.capacityBytes))} % used`
+      : "Above its warning limit";
+    found.push({ state, message });
+  }
+  return found;
 }
 
 /** What sources say about whether a device is fine, like the answers of its checks. */
@@ -93,14 +155,7 @@ export function findings(
   now: Date,
 ): Finding[] {
   const own = assignedTo(objects, deviceId);
-  const found: Finding[] = own.map((object) => {
-    const name = object.source.name;
-    if (object.goneAt) return { state: "unknown", message: `${name} no longer has it` };
-    if (!isCurrent(object, now)) return { state: "unknown", message: `${name} can't be read` };
-    if (object.state === "up") return { state: "ok", message: "" };
-    if (object.state === "down") return { state: "down", message: `Not running, says ${name}` };
-    return { state: "unknown", message: `${name} can't tell` };
-  });
+  const found = own.map((object) => stateFinding(object, now));
   for (const metric of METRICS) {
     const setting = settings.find((s) => s.deviceId === deviceId && s.metric === metric);
     const object = chosenSource(own, metric, setting, now);
@@ -202,4 +257,23 @@ export function deliveredPlacement(
     }
   }
   return null;
+}
+
+/**
+ * The device a source says a volume is attached to; `null` for none. `undefined` when no source
+ * says, or the server isn't assigned to a device.
+ */
+export function deliveredAttachment(
+  storageId: string,
+  objects: readonly SourceObject[],
+): { deviceId: string | null; source: string } | undefined {
+  for (const volume of assignedTo(objects, storageId)) {
+    const server = volume.data.server;
+    if (volume.kind !== "volume" || volume.goneAt || server === undefined) continue;
+    const source = volume.source.name;
+    if (server === null) return { deviceId: null, source };
+    const found = objects.find((o) => o.sourceId === volume.sourceId && o.externalId === server);
+    if (found?.deviceId) return { deviceId: found.deviceId, source };
+  }
+  return undefined;
 }

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { clusters, devices } from "../db/schema.ts";
+import { clusters, devices, storages } from "../db/schema.ts";
 import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
@@ -125,6 +125,17 @@ export function clusterRoutes({
           .orderBy(devices.name);
         if (guests.length > 0) {
           throw conflict("in_use", `${listNames(guests.map((g) => g.name))} run on it.`);
+        }
+        const attached = await tx
+          .select({ name: storages.name })
+          .from(storages)
+          .where(eq(storages.clusterId, id))
+          .orderBy(storages.name);
+        if (attached.length > 0) {
+          throw conflict(
+            "in_use",
+            `${listNames(attached.map((s) => s.name))} attached to it. Delete or move that first.`,
+          );
         }
         await tx.update(devices).set({ currentNodeId: null }).where(eq(devices.nodeOfId, id));
         await tx.delete(clusters).where(eq(clusters.id, id));

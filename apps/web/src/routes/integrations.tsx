@@ -40,8 +40,8 @@ export function IntegrationsPage() {
       )}
       {list.data?.sources.length === 0 && (
         <Empty>
-          No source yet. Add Proxmox VE to see your virtual machines, or AdGuard Home for DHCP
-          leases. Ratatosk only reads.
+          No source yet. Add Proxmox VE to see your virtual machines, AdGuard Home for DHCP leases,
+          or Hetzner for rented servers, volumes and storage boxes. Ratatosk only reads.
         </Empty>
       )}
       {list.data?.sources.map((source) => (

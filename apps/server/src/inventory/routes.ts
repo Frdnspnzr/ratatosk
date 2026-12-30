@@ -20,7 +20,9 @@ import {
   interfaces,
   locations,
   networks,
+  serviceStorages,
   services,
+  storages,
   wifiAccessPoints,
   wifis,
 } from "../db/schema.ts";
@@ -35,15 +37,19 @@ import { serviceRoutes } from "../services/routes.ts";
 import type { SourceConnector } from "../sources/connect.ts";
 import {
   assignedTo,
+  deliveredAttachment,
   deliveredNodeOf,
   deliveredPlacement,
+  deliveredStorage,
   findings,
   isCurrent,
   loadObjects,
   loadSettings,
   shownAddresses,
+  storageFindings,
 } from "../sources/objects.ts";
 import { sourceRoutes } from "../sources/routes.ts";
+import { storageRoutes } from "../storages/routes.ts";
 import { wifiRoutes } from "../wifi/routes.ts";
 import type { Tx } from "../workspaces/create.ts";
 
@@ -80,6 +86,8 @@ export function inventoryRoutes({
         connectionRows,
         wifiRows,
         accessPointRows,
+        storageRows,
+        useRows,
       ] = await Promise.all([
         db
           .select({ id: locations.id, name: locations.name })
@@ -208,7 +216,22 @@ export function inventoryRoutes({
           .where(eq(wifis.workspaceId, id))
           .orderBy(asc(wifis.ssid), asc(wifis.createdAt)),
         db.select().from(wifiAccessPoints).where(eq(wifiAccessPoints.workspaceId, id)),
+        db
+          .select()
+          .from(storages)
+          .where(eq(storages.workspaceId, id))
+          .orderBy(asc(storages.name), asc(storages.id)),
+        db.select().from(serviceStorages).where(eq(serviceStorages.workspaceId, id)),
       ]);
+      const sourcesOf = (thingId: string) =>
+        assignedTo(objects, thingId).map((object) => ({
+          objectId: object.id,
+          sourceName: object.source.name,
+          kind: object.kind,
+          name: object.name,
+          state: isCurrent(object, at) ? object.state : ("unknown" as const),
+          gone: object.goneAt !== null,
+        }));
       const end = (deviceId: string | null, pointId: string | null) =>
         deviceId
           ? { type: "device" as const, id: deviceId }
@@ -228,14 +251,7 @@ export function inventoryRoutes({
                 objects,
               ),
             })),
-          sources: assignedTo(objects, device.id).map((object) => ({
-            objectId: object.id,
-            sourceName: object.source.name,
-            kind: object.kind,
-            name: object.name,
-            state: isCurrent(object, at) ? object.state : ("unknown" as const),
-            gone: object.goneAt !== null,
-          })),
+          sources: sourcesOf(device.id),
           /** What sources find wrong with it. */
           problems: findings(device.id, objects, metricRows, at)
             .filter((finding) => finding.state !== "ok")
@@ -248,6 +264,19 @@ export function inventoryRoutes({
           nodeFrom: deliveredNodeOf(device.id, objects)?.source ?? null,
         })),
         hardware: hardwareRows,
+        storages: storageRows.map(
+          ({ workspaceId: _, createdAt: __, updatedAt: ___, ...storage }) => ({
+            ...storage,
+            serviceIds: useRows.filter((u) => u.storageId === storage.id).map((u) => u.serviceId),
+            sources: sourcesOf(storage.id),
+            /** Size and usage as a source says them; they go before what was entered. */
+            delivered: deliveredStorage(storage.id, objects, at),
+            attachmentFrom: deliveredAttachment(storage.id, objects)?.source ?? null,
+            problems: storageFindings(storage, objects, at)
+              .filter((finding) => finding.state !== "ok")
+              .map((finding) => finding.message),
+          }),
+        ),
         connectionPoints: pointRows,
         connections: connectionRows.map((row) => ({
           id: row.id,
@@ -272,6 +301,7 @@ export function inventoryRoutes({
           id: check.id,
           deviceId: check.deviceId,
           serviceId: check.serviceId,
+          storageId: check.storageId,
           probeId: check.probeId,
           config: check.config,
           intervalSeconds: check.intervalSeconds,
@@ -288,6 +318,7 @@ export function inventoryRoutes({
     .route("/", discoveryRoutes({ db, now, mw }))
     .route("/", clusterRoutes({ db, mw }))
     .route("/", serviceRoutes({ db, mw }))
+    .route("/", storageRoutes({ db, mw }))
     .route("/", checkRoutes({ db, mw }))
     .route("/", monitoringRoutes({ db, now, mw }))
     .route("/", connectionRoutes({ db, mw }))

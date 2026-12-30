@@ -44,9 +44,17 @@ export function useSourceObjects() {
   });
 }
 
-const assigned = (object: SourceObject) => object.deviceId ?? object.clusterId;
+const assigned = (object: SourceObject) => object.deviceId ?? object.clusterId ?? object.storageId;
+const isStorage = (object: SourceObject) =>
+  object.kind === "volume" || object.kind === "storage_box";
+const targetKind = (object: SourceObject) =>
+  object.kind === "cluster" ? "Cluster" : isStorage(object) ? "Storage" : "Device";
 const targetsOf = (inventory: Inventory, object: SourceObject) =>
-  object.kind === "cluster" ? inventory.clusters : inventory.devices;
+  object.kind === "cluster"
+    ? inventory.clusters
+    : isStorage(object)
+      ? inventory.storages
+      : inventory.devices;
 
 export function SourceObjects({
   inventory,
@@ -274,6 +282,12 @@ function Assignment({ inventory, object }: { inventory: Inventory; object: Sourc
         renderRoot={(props) =>
           object.kind === "cluster" ? (
             <Link to="/workspaces/$workspaceId/clusters" params={{ workspaceId }} {...props} />
+          ) : isStorage(object) ? (
+            <Link
+              to="/workspaces/$workspaceId/storage/$storageId"
+              params={{ workspaceId, storageId: target.id }}
+              {...props}
+            />
           ) : (
             <Link
               to="/workspaces/$workspaceId/devices/$deviceId"
@@ -318,7 +332,7 @@ function AssignModal({
       submitLabel="Assign"
     >
       <Select
-        label={object.kind === "cluster" ? "Cluster" : "Device"}
+        label={targetKind(object)}
         required
         searchable
         data={targetsOf(inventory, object).map((t) => ({ value: t.id, label: t.name }))}

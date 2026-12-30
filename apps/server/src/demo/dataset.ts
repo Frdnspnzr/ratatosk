@@ -19,6 +19,7 @@ import type {
   HardwareCondition,
   NetworkKind,
   ProbeReport,
+  StorageKind,
 } from "@ratatosk/core";
 import type { FakeInfrastructure } from "../sources/fake.ts";
 
@@ -35,6 +36,7 @@ export interface DemoWorkspace {
   clusters: DemoCluster[];
   /** A service comes after the one it runs in or is managed by. */
   services: DemoService[];
+  storages: DemoStorage[];
   checks: DemoCheck[];
 }
 
@@ -73,6 +75,18 @@ export interface DemoService {
   parent?: string;
   managedBy?: string;
   urls?: string[];
+}
+
+export interface DemoStorage {
+  name: string;
+  kind: StorageKind;
+  /** The device or cluster it is attached to; without one it stands alone. */
+  device?: string;
+  cluster?: string;
+  location?: string;
+  /** In GB. */
+  capacity?: number;
+  usedBy?: string[];
 }
 
 /** A check of a device or service, and what the demo's probe answers to it. */
@@ -135,10 +149,11 @@ export interface DemoPerson {
 }
 
 export interface DemoSource {
-  kind: "proxmox" | "adguard";
+  kind: "proxmox" | "adguard" | "hetzner";
   name: string;
-  url: string;
-  username: string;
+  /** Hetzner has neither: it is one fixed service. */
+  url?: string;
+  username?: string;
   secret: string;
 }
 
@@ -155,7 +170,7 @@ export interface DemoDataset {
   probe: Omit<ProbeReport, "version" | "canScan">;
   /** What a scan finds in the demo, and which of them the owner has ignored. */
   scan: { hosts: FoundHost[]; ignored: string[] };
-  /** What the demo's Proxmox VE and AdGuard Home say, and how they are set up. */
+  /** What the demo's Proxmox VE, AdGuard Home and Hetzner say, and how they are set up. */
   infrastructure: FakeInfrastructure;
   sources: DemoSource[];
   /** Not in single-person mode. */
@@ -458,6 +473,21 @@ function home(today: string): DemoWorkspace {
       { name: "Website", host: "web1", urls: ["https://www.example.org"] },
       { name: "Media server", host: "media", urls: ["http://192.0.2.11:8096"] },
     ],
+    storages: [
+      {
+        name: "media",
+        kind: "share",
+        device: "nas",
+        capacity: 8192,
+        usedBy: ["Media server", "File share"],
+      },
+      { name: "photos", kind: "share", device: "nas", capacity: 2048, usedBy: ["Photos"] },
+      { name: "lab-pool", kind: "volume", cluster: "lab", capacity: 1024 },
+      { name: "USB backup disk", kind: "disk", device: "nas", capacity: 4096 },
+      { name: "web-data", kind: "volume", usedBy: ["Website"] },
+      { name: "backups", kind: "storage_box", location: CLOUD, usedBy: ["Photos", "Wiki"] },
+      { name: "offsite-archive", kind: "bucket", location: CLOUD, usedBy: ["Wiki"] },
+    ],
     checks: [
       ping("router", "192.0.2.1"),
       ping("office-switch", "192.0.2.2"),
@@ -510,6 +540,7 @@ const SOURCES: DemoSource[] = [
     username: "admin",
     secret: "demo-password",
   },
+  { kind: "hetzner", name: "Cloud", secret: "demo-token" },
 ];
 
 const guest = (
@@ -568,6 +599,24 @@ function infrastructure(): FakeInfrastructure {
       { ...lease("21", 50, "phone"), mac: PHONE_MAC },
       lease("61", 61, "doorbell"),
     ],
+    hetzner: {
+      networks: [{ id: 1, name: "Cloud network", range: "203.0.113.0/24" }],
+      servers: [
+        {
+          id: 11,
+          name: "web1",
+          status: "running",
+          publicIp: "203.0.113.200",
+          privateNets: [{ network: 1, ip: "203.0.113.20", mac: mac("71") }],
+          cores: 2,
+          cpu: 18,
+          in: 240_000,
+          out: 1_300_000,
+        },
+      ],
+      volumes: [{ id: 21, name: "web-data", server: 11, sizeGb: 40 }],
+      storageBoxes: [{ id: 31, name: "backups", size: 1024 ** 4, used: 0.86 * 1024 ** 4 }],
+    },
   };
 }
 
@@ -591,6 +640,7 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
       connections: [],
       clusters: [],
       services: [],
+      storages: [],
       checks: [],
     },
     probe: {
