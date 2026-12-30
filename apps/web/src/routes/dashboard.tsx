@@ -20,12 +20,12 @@ import { STATUS_LABELS } from "../labels.ts";
 type Status = keyof typeof STATUS_LABELS;
 interface Thing {
   id: string;
-  kind: "device" | "cluster" | "service";
+  kind: "device" | "cluster" | "service" | "storage";
   name: string;
   layer: string;
 }
 
-const LAYERS = ["Internet", "Network", "Hosts", "Virtual machines", "Services"] as const;
+const LAYERS = ["Internet", "Network", "Hosts", "Virtual machines", "Storage", "Services"] as const;
 
 function thingsOf(inventory: Inventory): Thing[] {
   const layerOf = (device: Inventory["devices"][number]) => {
@@ -46,6 +46,12 @@ function thingsOf(inventory: Inventory): Thing[] {
       kind: "cluster" as const,
       name: c.name,
       layer: "Hosts",
+    })),
+    ...inventory.storages.map((s) => ({
+      id: s.id,
+      kind: "storage" as const,
+      name: s.name,
+      layer: "Storage",
     })),
     ...inventory.services.map((s) => ({
       id: s.id,
@@ -74,6 +80,11 @@ function connectedTo(inventory: Inventory, id: string): ReadonlySet<string> {
     add(s.id, s.hostId);
     add(s.id, s.parentId);
   }
+  for (const s of inventory.storages) {
+    add(s.id, s.deviceId);
+    add(s.id, s.clusterId);
+    for (const serviceId of s.serviceIds) add(serviceId, s.id);
+  }
   return new Set([
     id,
     ...reachable(id, (x) => needs.get(x) ?? []),
@@ -91,6 +102,12 @@ function ThingLink({ thing }: { thing: Thing }) {
           <Link
             to="/workspaces/$workspaceId/devices/$deviceId"
             params={{ workspaceId, deviceId: thing.id }}
+            {...props}
+          />
+        ) : thing.kind === "storage" ? (
+          <Link
+            to="/workspaces/$workspaceId/storage/$storageId"
+            params={{ workspaceId, storageId: thing.id }}
             {...props}
           />
         ) : thing.kind === "service" ? (
@@ -222,9 +239,12 @@ function Attention({
   const why = (id: string) =>
     [
       ...inventory.checks
-        .filter((c) => (c.deviceId ?? c.serviceId) === id && c.state !== "ok" && c.message)
+        .filter(
+          (c) => (c.deviceId ?? c.serviceId ?? c.storageId) === id && c.state !== "ok" && c.message,
+        )
         .map((c) => c.message),
       ...(inventory.devices.find((d) => d.id === id)?.problems ?? []),
+      ...(inventory.storages.find((s) => s.id === id)?.problems ?? []),
     ].join(" · ");
 
   return (

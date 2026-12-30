@@ -28,6 +28,7 @@ const inventory = {
   locations: [],
   networks: [],
   hardware: [],
+  storages: [],
   clusters: [],
   services: [],
   checks: [],

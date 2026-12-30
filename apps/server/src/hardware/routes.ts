@@ -52,7 +52,7 @@ export function hardwareRoutes({
           if (linked > input.quantity) {
             throw conflict(
               "units_in_use",
-              `${linked} devices or cables are linked to it, so the quantity can't be ${input.quantity}.`,
+              `${linked} devices, cables or storages are linked to it, so the quantity can't be ${input.quantity}.`,
             );
           }
           await tx.update(hardware).set(input).where(eq(hardware.id, id));

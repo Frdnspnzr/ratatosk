@@ -44,7 +44,7 @@ updated as work lands; the plan is in the [backlog](backlog/README.md).
 | R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Done          |
 | R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Done          |
 | R10 | Physical connections, cable or wireless, without ports; the way from a device to the internet.                                                | Done          |
-| R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Planned (0.6) |
+| R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Done          |
 | R12 | Domains are monitored against where they should point, including "wherever this service runs".                                                | Planned (0.7) |
 
 Integrations planned from the start, all read-only: Proxmox VE, AdGuard Home, Hetzner, Healthchecks.

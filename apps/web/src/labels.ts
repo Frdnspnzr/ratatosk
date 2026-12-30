@@ -50,7 +50,11 @@ export const STATUS_LABELS = {
 
 export const CHECK_TYPE_LABELS = { ping: "Ping", tcp: "TCP port", http: "HTTP(S)" } as const;
 
-export const SOURCE_KIND_LABELS = { proxmox: "Proxmox VE", adguard: "AdGuard Home" } as const;
+export const SOURCE_KIND_LABELS = {
+  proxmox: "Proxmox VE",
+  adguard: "AdGuard Home",
+  hetzner: "Hetzner",
+} as const;
 
 export const OBJECT_KIND_LABELS = {
   cluster: "Cluster",
@@ -58,11 +62,29 @@ export const OBJECT_KIND_LABELS = {
   vm: "Virtual machine",
   container: "Container",
   lease: "DHCP lease",
+  server: "Server",
+  volume: "Volume",
+  storage_box: "Storage Box",
 } as const;
 
 export const OBJECT_STATE_LABELS = { up: "Running", down: "Stopped", unknown: "Unknown" } as const;
 
-export const METRIC_LABELS = { cpu: "CPU", memory: "Memory", disk: "Disk" } as const;
+export const METRIC_LABELS = {
+  cpu: "CPU",
+  memory: "Memory",
+  disk: "Disk",
+  network_in: "Network in",
+  network_out: "Network out",
+} as const;
+
+export const STORAGE_KIND_LABELS = {
+  disk: "Disk",
+  share: "Network share",
+  volume: "Volume",
+  storage_box: "Storage box",
+  bucket: "Bucket",
+  other: "Other",
+} as const;
 
 export const RANGE_LABELS = { day: "Day", week: "Week", year: "Year" } as const;
 

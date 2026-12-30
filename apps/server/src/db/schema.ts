@@ -7,6 +7,7 @@ import {
   type CheckConfig,
   CONNECTION_KINDS,
   CONNECTION_POINT_KINDS,
+  DEFAULT_STORAGE_WARN_PERCENT,
   DEVICE_FORMS,
   DEVICE_ROLES,
   HARDWARE_CONDITIONS,
@@ -19,6 +20,7 @@ import {
   SOURCE_OBJECT_KINDS,
   type SourceObjectData,
   STATUSES,
+  STORAGE_KINDS,
 } from "@ratatosk/core";
 import { sql } from "drizzle-orm";
 import {
@@ -550,7 +552,50 @@ export const services = pgTable(
 
 export const status = pgEnum("status", STATUSES);
 
-/** A question asked regularly about one device or one service (ADR 0108). */
+export const storageKind = pgEnum("storage_kind", STORAGE_KINDS);
+
+/** A place that holds data (GLOSSARY.md). Attached to a device or cluster, or standing alone. */
+export const storages = pgTable(
+  "storages",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    kind: storageKind().notNull(),
+    // No action: a device or cluster that carries storage can't be deleted.
+    deviceId: uuid().references(() => devices.id),
+    clusterId: uuid().references(() => clusters.id),
+    /** Where it is when it stands alone. */
+    locationId: uuid().references(() => locations.id),
+    hardwareId: uuid().references(() => hardware.id, { onDelete: "set null" }),
+    capacityBytes: bigint({ mode: "number" }),
+    warnAtPercent: integer().default(DEFAULT_STORAGE_WARN_PERCENT),
+    /** The warning limit of a storage without a capacity. */
+    warnAtBytes: bigint({ mode: "number" }),
+    notes: freeText(),
+    paused: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Which services use which storage. */
+export const serviceStorages = pgTable(
+  "service_storages",
+  {
+    workspaceId: workspaceId(),
+    serviceId: uuid()
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    storageId: uuid()
+      .notNull()
+      .references(() => storages.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.serviceId, t.storageId] }), index().on(t.workspaceId)],
+);
+
+/** A question asked regularly about one device, service or storage (ADR 0108). */
 export const checks = pgTable(
   "checks",
   {
@@ -558,6 +603,7 @@ export const checks = pgTable(
     workspaceId: workspaceId(),
     deviceId: uuid().references(() => devices.id, { onDelete: "cascade" }),
     serviceId: uuid().references(() => services.id, { onDelete: "cascade" }),
+    storageId: uuid().references(() => storages.id, { onDelete: "cascade" }),
     /** Null: the workspace's first probe that can. */
     probeId: uuid().references(() => probes.id, { onDelete: "set null" }),
     config: jsonb().$type<CheckConfig>().notNull(),
@@ -605,7 +651,7 @@ export const sources = pgTable(
     kind: sourceKind().notNull(),
     name: text().notNull(),
     url: text().notNull(),
-    /** Proxmox: the token id. AdGuard Home: the user name. */
+    /** Proxmox: the token id. AdGuard Home: the user name. Hetzner: empty. */
     username: text().notNull(),
     /** Token secret or password, sealed with `SecretBox`. Never sent to a browser. */
     secret: text().notNull(),
@@ -641,6 +687,7 @@ export const sourceObjects = pgTable(
     /** What it is assigned to. Leases aren't assigned: their MAC address says whose they are. */
     deviceId: uuid().references(() => devices.id, { onDelete: "set null" }),
     clusterId: uuid().references(() => clusters.id, { onDelete: "set null" }),
+    storageId: uuid().references(() => storages.id, { onDelete: "set null" }),
     ignored: boolean().notNull().default(false),
     goneAt: timestamp({ withTimezone: true }),
     firstSeenAt: timestamp({ withTimezone: true }).notNull(),

@@ -1,5 +1,5 @@
 /** Services as trees (RTK-11), and their form. */
-import { Anchor, Group, Select, Stack, Textarea, TextInput } from "@mantine/core";
+import { Anchor, Group, MultiSelect, Select, Stack, Textarea, TextInput } from "@mantine/core";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
@@ -81,6 +81,9 @@ export function ServiceModal({
   const [managedById, setManagedBy] = useState(service?.managedById ?? null);
   const [urls, setUrls] = useState(service?.urls.join("\n") ?? "");
   const [notes, setNotes] = useState(service?.notes ?? "");
+  const [storageIds, setStorageIds] = useState(
+    inventory.storages.filter((s) => service && s.serviceIds.includes(service.id)).map((s) => s.id),
+  );
   const others = inventory.services
     .filter((s) => s.id !== service?.id)
     .map((s) => ({ id: s.id, label: serviceLabel(inventory, s) }));
@@ -93,6 +96,7 @@ export function ServiceModal({
       managedById,
       urls: urls.split(/\s+/).filter(Boolean),
       notes,
+      storageIds,
     };
     const services = api.workspaces[":workspaceId"].services;
     return send(
@@ -140,6 +144,16 @@ export function ServiceModal({
         value={managedById}
         onChange={setManagedBy}
       />
+      {inventory.storages.length > 0 && (
+        <MultiSelect
+          label="Storage"
+          description="What it keeps its data on"
+          searchable
+          data={inventory.storages.map((s) => ({ value: s.id, label: s.name }))}
+          value={storageIds}
+          onChange={setStorageIds}
+        />
+      )}
       <Textarea
         label="URLs"
         description="One per line"

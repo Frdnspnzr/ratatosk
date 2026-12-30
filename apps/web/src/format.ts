@@ -53,3 +53,18 @@ const lengthFormat = new Intl.NumberFormat(LOCALE, {
 export const formatLength = (centimetres: number) => lengthFormat.format(centimetres / 100);
 
 export const formatPercent = (value: number) => `${Math.round(value)} %`;
+
+const byteFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/** An amount of data in steps of 1024: `formatBytes(1536)` → "1.5 KB". */
+export function formatBytes(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${byteFormat.format(value)} ${units[unit]}`;
+}
+
+export const formatRate = (bytesPerSecond: number) => `${formatBytes(bytesPerSecond)}/s`;

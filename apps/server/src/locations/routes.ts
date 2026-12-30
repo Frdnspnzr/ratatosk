@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { connectionPoints, devices, hardware, locations } from "../db/schema.ts";
+import { connectionPoints, devices, hardware, locations, storages } from "../db/schema.ts";
 import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { jsonBody } from "../lib/validate.ts";
@@ -97,10 +97,15 @@ export function locationRoutes({
           .select({ name: connectionPoints.name })
           .from(connectionPoints)
           .where(eq(connectionPoints.locationId, id));
+        const stored = await tx
+          .select({ name: storages.name })
+          .from(storages)
+          .where(eq(storages.locationId, id));
         const names = [
           ...used.map((d) => d.name),
           ...bought.map((h) => h.model || h.category),
           ...points.map((p) => p.name),
+          ...stored.map((s) => s.name),
         ];
         if (names.length > 0) {
           throw conflict("in_use", `Still in use by ${listNames(names)}.`);

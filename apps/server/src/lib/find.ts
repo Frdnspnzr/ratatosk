@@ -10,6 +10,7 @@ import type {
   locations,
   networks,
   services,
+  storages,
   wifis,
 } from "../db/schema.ts";
 import type { Tx } from "../workspaces/create.ts";
@@ -26,6 +27,7 @@ type Table =
   | typeof locations
   | typeof networks
   | typeof services
+  | typeof storages
   | typeof wifis;
 
 export async function findInWorkspace<T extends Table>(

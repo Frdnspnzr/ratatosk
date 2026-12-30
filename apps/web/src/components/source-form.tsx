@@ -41,6 +41,8 @@ const FIELDS = {
     usernamePlaceholder: "",
     secret: "Password",
   },
+  // One fixed service: only its token is asked for.
+  hetzner: { url: "", username: "", usernamePlaceholder: "", secret: "API token" },
 } as const;
 
 export function SourceModal({ source, onClose }: { source?: Source; onClose: () => void }) {
@@ -53,7 +55,8 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
   const [fingerprint, setFingerprint] = useState(source?.fingerprint ?? null);
   const fields = FIELDS[kind];
   const sources = api.workspaces[":workspaceId"].sources;
-  const json = { kind, name, url, username, secret, fingerprint };
+  const fixed = kind === "hetzner";
+  const json = { kind, name, url: fixed ? undefined : url, username, secret, fingerprint };
 
   const check = useMutation({
     mutationFn: () =>
@@ -111,6 +114,11 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
           Create an API token that can only read: give a user and its token the role{" "}
           <Code>PVEAuditor</Code> on the path <Code>/</Code>.
         </Text>
+      ) : fixed ? (
+        <Text size="sm" c="dimmed">
+          In the project, under Security, create an API token with the permission <Code>Read</Code>.
+          It covers one project; add a source for each.
+        </Text>
       ) : (
         <Alert color="warning">
           AdGuard Home has no read-only accounts. Ratatosk stores a full login, encrypted, although
@@ -124,34 +132,40 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
         value={name}
         onChange={(e) => setName(e.currentTarget.value)}
       />
-      <TextInput
-        label="Address"
-        required
-        placeholder={fields.url}
-        value={url}
-        onChange={(e) => changeUrl(e.currentTarget.value)}
-      />
-      {url.startsWith("http:") && (
+      {!fixed && (
+        <TextInput
+          label="Address"
+          required
+          placeholder={fields.url}
+          value={url}
+          onChange={(e) => changeUrl(e.currentTarget.value)}
+        />
+      )}
+      {!fixed && url.startsWith("http:") && (
         <Text size="sm" c="warning">
           Without https, the password crosses your network unencrypted.
         </Text>
       )}
-      <TextInput
-        label={fields.username}
-        required
-        placeholder={fields.usernamePlaceholder}
-        value={username}
-        onChange={(e) => setUsername(e.currentTarget.value)}
-      />
+      {!fixed && (
+        <TextInput
+          label={fields.username}
+          required
+          placeholder={fields.usernamePlaceholder}
+          value={username}
+          onChange={(e) => setUsername(e.currentTarget.value)}
+        />
+      )}
       <PasswordInput
         label={fields.secret}
-        description={source ? "Empty keeps the stored one, for the same address" : undefined}
+        description={
+          source ? `Empty keeps the stored one${fixed ? "" : ", for the same address"}` : undefined
+        }
         required={!source}
         autoComplete="off"
         value={secret}
         onChange={(e) => setSecret(e.currentTarget.value)}
       />
-      {url.startsWith("https:") && (
+      {!fixed && url.startsWith("https:") && (
         <Stack gap="xs" align="flex-start">
           <Button
             size="xs"

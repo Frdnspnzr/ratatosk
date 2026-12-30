@@ -4,7 +4,7 @@ Terms as in the [glossary](../../GLOSSARY.md). Schema:
 [`schema.ts`](../../apps/server/src/db/schema.ts).
 
 ```
-sources ──< source_objects ── devices / clusters (assignment)
+sources ──< source_objects ── devices / clusters / storages (assignment)
 devices ──< metric_settings, metric_samples, metric_hours
 ```
 
@@ -31,9 +31,10 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 | ------------ | -------------------------------------------- | ------------------------------------------- |
 | Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk        |
 | AdGuard Home | DHCP leases                                  | addresses of a network, hostnames for scans |
+| Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage      |
 
-- An object is assigned to a device (a cluster object to a cluster), at most one per source and
-  device. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
+- An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
+  storage), at most one per source and target. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
 - Creating a device from an object adds interfaces for its MAC addresses where a network covers
   them.
 - Leases are not assigned: a lease belongs to whoever has its MAC address. Its address is shown on
@@ -41,7 +42,8 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 - An object that disappears is marked as gone and kept. Its device is Unknown.
 
 **Delivered and read-only:** where a virtual device runs (server, or cluster and current node), which
-cluster a node belongs to, and lease addresses. Name, notes, roles beyond what the object implies,
+cluster a node belongs to, the server a volume is attached to, sizes and usage of storage, and lease
+addresses. Name, notes, roles beyond what the object implies,
 hardware and services stay the user's.
 
 ## Status
@@ -75,3 +77,18 @@ than read is accepted with a warning.
 
 Its web address, user name and password. AdGuard Home has no read-only accounts, so a full login is
 stored.
+
+## Hetzner
+
+One source per Cloud project: in the Hetzner Console, under Security, create an API token with the
+permission **Read**. No address is asked for; the token is only sent to `api.hetzner.cloud` and
+`api.hetzner.com` (Storage Boxes).
+
+- A server becomes a hosted device. Its public IPv4 address goes into "Internet", its private
+  networks into provider networks (created if none covers the address). The public IPv6 network is
+  not entered.
+- CPU is the share of all cores; network traffic is in bytes per second. Hetzner delivers neither
+  memory nor disk usage, so they are shown as unavailable. Object Storage has no API (RTK-29).
+- A volume has a size but no usage. A Storage Box has both.
+- Each read asks once per running server for its metrics. Hetzner allows 3600 requests per hour and
+  project, enough for about 50 servers at one read a minute.

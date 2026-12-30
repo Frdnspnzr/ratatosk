@@ -41,6 +41,7 @@ import { MembersPage } from "./routes/members.tsx";
 import { NetworkPage, NetworksPage } from "./routes/networks.tsx";
 import { PlannedPage } from "./routes/planned.tsx";
 import { ServicePage, ServicesPage } from "./routes/services.tsx";
+import { StorageListPage, StoragePage } from "./routes/storage.tsx";
 import { SystemPage } from "./routes/system.tsx";
 import { UsersPage } from "./routes/users.tsx";
 import { WifiPage } from "./routes/wifi.tsx";
@@ -268,6 +269,16 @@ const deviceRoute = createRoute({
   path: "/devices/$deviceId",
   component: DevicePage,
 });
+const storageListRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/storage",
+  component: StorageListPage,
+});
+const storageRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/storage/$storageId",
+  component: StoragePage,
+});
 const networksRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/networks",
@@ -390,6 +401,8 @@ export const router = createRouter({
         workspaceSettingsRoute,
         devicesRoute,
         deviceRoute,
+        storageListRoute,
+        storageRoute,
         networksRoute,
         networkRoute,
         hardwareListRoute,

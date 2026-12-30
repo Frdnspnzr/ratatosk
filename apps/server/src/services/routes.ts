@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, services } from "../db/schema.ts";
+import { devices, serviceStorages, services, storages } from "../db/schema.ts";
 import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
@@ -26,13 +26,36 @@ const serviceInput = z
     managedById: z.uuid().nullable().default(null),
     urls: z.array(webUrl).max(10).default([]),
     notes: z.string().trim().max(5000).default(""),
+    /** The storages it uses; left out: unchanged. */
+    storageIds: z.array(z.uuid()).max(100).optional(),
   })
   .refine((value) => (value.hostId === null) !== (value.parentId === null), {
     message: "a service runs either in a host or in another service",
     path: ["hostId"],
   });
 
-async function assertLinks(tx: Tx, workspaceId: string, input: z.output<typeof serviceInput>) {
+async function setStorages(
+  tx: Tx,
+  workspaceId: string,
+  serviceId: string,
+  storageIds: readonly string[] | undefined,
+) {
+  if (!storageIds) return;
+  for (const id of storageIds) await findInWorkspace(tx, storages, workspaceId, id, "Storage");
+  await tx.delete(serviceStorages).where(eq(serviceStorages.serviceId, serviceId));
+  const values = [...new Set(storageIds)].map((storageId) => ({
+    workspaceId,
+    serviceId,
+    storageId,
+  }));
+  if (values.length > 0) await tx.insert(serviceStorages).values(values);
+}
+
+async function assertLinks(
+  tx: Tx,
+  workspaceId: string,
+  input: Omit<z.output<typeof serviceInput>, "storageIds">,
+) {
   if (input.hostId) {
     const host = await findInWorkspace(tx, devices, workspaceId, input.hostId, "Device");
     if (!host.roles.includes("server")) {
@@ -59,14 +82,16 @@ export function serviceRoutes({
       jsonBody(serviceInput),
       async (c) => {
         const workspaceId = c.get("workspace").id;
-        const input = c.req.valid("json");
+        const { storageIds, ...input } = c.req.valid("json");
         const id = await changeWorkspace(db, workspaceId, async (tx) => {
           await assertLinks(tx, workspaceId, input);
           const [row] = await tx
             .insert(services)
             .values({ ...input, workspaceId })
             .returning({ id: services.id });
-          return (row as { id: string }).id;
+          const serviceId = (row as { id: string }).id;
+          await setStorages(tx, workspaceId, serviceId, storageIds);
+          return serviceId;
         });
         return c.json({ id }, 201);
       },
@@ -77,7 +102,7 @@ export function serviceRoutes({
       jsonBody(serviceInput),
       async (c) => {
         const workspaceId = c.get("workspace").id;
-        const input = c.req.valid("json");
+        const { storageIds, ...input } = c.req.valid("json");
         await changeWorkspace(db, workspaceId, async (tx) => {
           const { id } = await findInWorkspace(
             tx,
@@ -92,6 +117,7 @@ export function serviceRoutes({
           await assertLinks(tx, workspaceId, input);
           await tx.update(services).set(input).where(eq(services.id, id));
           await assertNoCycle(tx, workspaceId, [id]);
+          await setStorages(tx, workspaceId, id, storageIds);
         });
         return c.body(null, 204);
       },

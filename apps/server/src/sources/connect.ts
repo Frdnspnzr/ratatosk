@@ -2,6 +2,7 @@
 import type { SourceKind } from "@ratatosk/core";
 import { readAdGuard } from "../integrations/adguard/index.ts";
 import type { Reading } from "../integrations/common.ts";
+import { readHetzner } from "../integrations/hetzner/index.ts";
 import { readProxmox } from "../integrations/proxmox/index.ts";
 import { type CertificateInfo, inspectCertificate, pinnedFetch } from "../integrations/tls.ts";
 
@@ -15,10 +16,11 @@ export const sourceConnector = (plain: typeof fetch): SourceConnector => ({
   inspect: inspectCertificate,
 });
 
-const readers = { proxmox: readProxmox, adguard: readAdGuard } satisfies Record<
-  SourceKind,
-  unknown
->;
+const readers = {
+  proxmox: readProxmox,
+  adguard: readAdGuard,
+  hetzner: readHetzner,
+} satisfies Record<SourceKind, unknown>;
 
 export interface SourceSettings {
   kind: SourceKind;

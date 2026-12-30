@@ -2,7 +2,7 @@
 import { METRICS, type ReadObject, reachable } from "@ratatosk/core";
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { devices, sourceObjects, sources } from "../db/schema.ts";
+import { devices, sourceObjects, sources, storages } from "../db/schema.ts";
 import { type Reading, SourceError } from "../integrations/common.ts";
 import { changeWorkspace } from "../lib/domain.ts";
 import { dependencyGraph } from "../lib/graph.ts";
@@ -14,6 +14,7 @@ import { recordSamples, type Sample } from "./metrics.ts";
 import {
   assignedTo,
   chosenSource,
+  deliveredAttachment,
   deliveredNodeOf,
   deliveredPlacement,
   loadObjects,
@@ -27,7 +28,7 @@ export interface SyncDeps {
   now: () => Date;
 }
 
-/** Writes onto devices what sources say about where they are. */
+/** Writes onto devices and storages what sources say about where they are. */
 export async function applyPlacement(tx: Tx, workspaceId: string) {
   const objects = await loadObjects(tx, workspaceId);
   const rows = await tx.select().from(devices).where(eq(devices.workspaceId, workspaceId));
@@ -56,6 +57,19 @@ export async function applyPlacement(tx: Tx, workspaceId: string) {
     const target = values.runsOnDeviceId ?? values.runsOnClusterId;
     if (!target || reachable(target, (id) => graph.get(id) ?? []).has(device.id)) continue;
     await tx.update(devices).set(values).where(eq(devices.id, device.id));
+  }
+  const attached = await tx.select().from(storages).where(eq(storages.workspaceId, workspaceId));
+  for (const storage of attached) {
+    const delivered = deliveredAttachment(storage.id, objects);
+    if (!delivered || (storage.deviceId === delivered.deviceId && !storage.clusterId)) continue;
+    await tx
+      .update(storages)
+      .set({
+        deviceId: delivered.deviceId,
+        clusterId: null,
+        ...(delivered.deviceId && { locationId: null }),
+      })
+      .where(eq(storages.id, storage.id));
   }
 }
 

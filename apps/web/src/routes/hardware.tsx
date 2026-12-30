@@ -1,4 +1,5 @@
 /** The hardware inventory (RTK-7). */
+
 import { Anchor, Badge, Button, Card, Group, Stack, Table, Text } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -6,6 +7,7 @@ import { Fragment, useState } from "react";
 import { api } from "../api.ts";
 import { describeConnection, endName } from "../components/connections.tsx";
 import { HardwareFields, hardwareBody, hardwareDraft } from "../components/hardware-fields.tsx";
+import { StorageLink } from "../components/storages.tsx";
 import { DeleteButton, Empty, FormModal, PageHeader, WithInventory } from "../components/ui.tsx";
 import { formatCalendarDate, formatMoney } from "../format.ts";
 import {
@@ -192,6 +194,7 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
   );
   const devices = inventory.devices.filter((d) => d.hardwareId === item.id);
   const cables = inventory.connections.filter((c) => c.hardwareId === item.id);
+  const storages = inventory.storages.filter((s) => s.hardwareId === item.id);
   const facts: [string, string][] = [
     ["Category", item.category],
     ["Manufacturer", item.manufacturer],
@@ -216,7 +219,7 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
             </Button>
             <DeleteButton
               what={hardwareName(item)}
-              note="Linked devices and cables stay, without the link. This can't be undone."
+              note="What is linked to it stays, without the link. This can't be undone."
               deletion={deletion}
             />
           </>
@@ -255,6 +258,16 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
               >
                 {device.name}
               </Anchor>
+            ))}
+          </Stack>
+        </Card>
+      )}
+      {storages.length > 0 && (
+        <Card withBorder padding="lg">
+          <Stack gap="xs">
+            <Text fw={600}>Storage</Text>
+            {storages.map((storage) => (
+              <StorageLink key={storage.id} storage={storage} />
             ))}
           </Stack>
         </Card>

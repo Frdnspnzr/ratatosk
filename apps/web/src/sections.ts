@@ -59,10 +59,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "storage",
         label: "Storage",
         icon: IconDatabase,
-        planned: {
-          text: "Disks, shares, volumes and buckets: where they are, which services use them and how full they are.",
-          milestone: "0.6",
-        },
       },
     ],
   },

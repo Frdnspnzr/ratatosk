@@ -15,7 +15,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { checks, devices, interfaces, probes, services } from "../db/schema.ts";
+import { checks, devices, interfaces, probes, services, storages } from "../db/schema.ts";
 import { changeWorkspace, conflict, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { isUuid } from "../lib/uuid.ts";
@@ -55,6 +55,7 @@ const checkInput = z
   .object({
     deviceId: z.uuid().nullable().default(null),
     serviceId: z.uuid().nullable().default(null),
+    storageId: z.uuid().nullable().default(null),
     probeId: z.uuid().nullable().default(null),
     intervalSeconds: z
       .number()
@@ -64,14 +65,17 @@ const checkInput = z
       .default(DEFAULT_CHECK_INTERVAL_SECONDS),
     config,
   })
-  .refine((value) => (value.deviceId === null) !== (value.serviceId === null), {
-    message: "a check is about a device or a service",
+  .refine((v) => [v.deviceId, v.serviceId, v.storageId].filter(Boolean).length === 1, {
+    message: "a check is about a device, a service or a storage",
     path: ["deviceId"],
   });
 
 async function assertTarget(tx: Tx, workspaceId: string, input: z.output<typeof checkInput>) {
   if (input.serviceId) {
     await findInWorkspace(tx, services, workspaceId, input.serviceId, "Service");
+  }
+  if (input.storageId) {
+    await findInWorkspace(tx, storages, workspaceId, input.storageId, "Storage");
   }
   if (input.deviceId) {
     const device = await findInWorkspace(tx, devices, workspaceId, input.deviceId, "Device");

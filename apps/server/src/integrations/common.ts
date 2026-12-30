@@ -51,6 +51,7 @@ export async function getJson(
   }
   if (res.status === 401) throw new SourceError("The credential was not accepted.");
   if (res.status === 403) throw new SourceError(`Not allowed to read ${path}.`);
+  if (res.status === 429) throw new SourceError("Too many requests: it asks to wait.");
   if (!res.ok) throw new SourceError(`${path} answered ${res.status}.`);
   try {
     return await res.json();

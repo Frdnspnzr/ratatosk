@@ -12,7 +12,8 @@ describe("demo data set", () => {
   });
 });
 
-describe("seedDemo", () => {
+// Seeding goes through the whole API; a busy CI runner needs more than the default 5 s.
+describe("seedDemo", { timeout: 30_000 }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
 
   beforeEach(async () => {
@@ -102,11 +103,16 @@ describe("seedDemo", () => {
     expect(hosts.filter((h) => h.ignored)).toHaveLength(1);
 
     const { objects } = (await (await owner.get(`${base}/source-objects`)).json()) as {
-      objects: { name: string; deviceId: string | null; clusterId: string | null }[];
+      objects: {
+        name: string;
+        deviceId: string | null;
+        clusterId: string | null;
+        storageId: string | null;
+      }[];
     };
     expect(
       objects
-        .filter((o) => !o.deviceId && !o.clusterId)
+        .filter((o) => !o.deviceId && !o.clusterId && !o.storageId)
         .map((o) => o.name)
         .sort(),
     ).toEqual(["dns", "doorbell", "windows-test"]);

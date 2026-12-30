@@ -46,3 +46,4 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0108](0108-checks-run-by-the-probe.md)            | Checks are run by the probe                                | Accepted |
 | [0109](0109-sources.md)                            | The app reads sources; delivered values are computed       | Accepted |
 | [0110](0110-connections-without-ports.md)          | Connections without ports; the way is computed             | Accepted |
+| [0111](0111-storage-and-hetzner.md)                | A full storage only warns; Hetzner is one fixed address    | Accepted |

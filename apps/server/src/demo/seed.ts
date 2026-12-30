@@ -250,6 +250,25 @@ async function seedWorkspace({
     };
     services.set(name, await create("services", body));
   }
+  for (const {
+    name,
+    kind,
+    device,
+    cluster,
+    location,
+    capacity,
+    usedBy = [],
+  } of workspace.storages) {
+    await create("storages", {
+      name,
+      kind,
+      deviceId: device ? devices.get(device) : null,
+      clusterId: cluster ? clusters.get(cluster) : null,
+      locationId: location ? locations.get(location) : null,
+      capacityBytes: capacity ? capacity * 1024 ** 3 : null,
+      serviceIds: usedBy.map((service) => services.get(service)),
+    });
+  }
   for (const { device, service, config } of workspace.checks) {
     await create("checks", {
       deviceId: device ? devices.get(device) : null,
@@ -298,10 +317,13 @@ async function seedSources({
       if (value === undefined) continue;
       // A daily rhythm around today's value, the same on every run.
       const at = (time: number) => {
-        const swing = metric === "disk" ? 1 : metric === "cpu" ? 12 : 6;
+        // Traffic rises and falls by a share of itself; the rest are percentages.
+        const rate = metric.startsWith("network");
+        const swing = metric === "disk" ? 1 : metric === "cpu" ? 12 : rate ? value : 6;
         const growth = metric === "disk" ? ((time - now) / (365 * 24 * hour)) * 25 : 0;
         const wave = Math.sin((time / (24 * hour)) * 2 * Math.PI + n) + Math.sin(time / hour + m);
-        return Math.min(100, Math.max(0, value + growth + (swing / 2) * wave));
+        const next = Math.max(0, value + growth + (swing / 2) * wave);
+        return rate ? next : Math.min(100, next);
       };
       const key = { workspaceId: id, deviceId: object.deviceId, metric };
       const raw = Array.from({ length: 144 }, (_, i) => {
@@ -317,13 +339,13 @@ async function seedSources({
       const hours = ages.map((age) => {
         const time = thisHour - age * hour;
         const avg = at(time);
-        const spread = metric === "disk" ? 0 : 5;
+        const spread = metric === "disk" ? 0 : metric.startsWith("network") ? avg / 4 : 5;
         return {
           ...key,
           at: new Date(time),
           min: Math.max(0, avg - spread),
           avg,
-          max: Math.min(100, avg + spread),
+          max: metric.startsWith("network") ? avg + spread : Math.min(100, avg + spread),
           samples: 60,
         };
       });

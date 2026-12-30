@@ -63,11 +63,11 @@ apps/
       locations/ devices/ networks/ hardware/ connections/ wifi/
                      changes, one directory per area
       discovery/     scans, what they found, creating devices from it (ADR 0107)
-      clusters/ services/ checks/
+      clusters/ services/ checks/ storages/
                      changes; checks/probe.ts is the probe's side of checks (ADR 0108)
       monitoring/    status of everything, its history, pausing (ADR 0104)
       sources/       sources, their objects, assignment and metric history (ADR 0109)
-      integrations/  reading Proxmox VE and AdGuard Home; certificate pinning
+      integrations/  reading Proxmox VE, AdGuard Home and Hetzner; certificate pinning
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner

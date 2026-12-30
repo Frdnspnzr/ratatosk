@@ -1,13 +1,23 @@
 /** Integrations (GLOSSARY.md, ADR 0103): what a source delivers and what follows from it. */
 import type { CheckState } from "./checks.ts";
 
-export const SOURCE_KINDS = ["proxmox", "adguard"] as const;
+export const SOURCE_KINDS = ["proxmox", "adguard", "hetzner"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
-export const SOURCE_OBJECT_KINDS = ["cluster", "node", "vm", "container", "lease"] as const;
+export const SOURCE_OBJECT_KINDS = [
+  "cluster",
+  "node",
+  "vm",
+  "container",
+  "lease",
+  "server",
+  "volume",
+  "storage_box",
+] as const;
 export type SourceObjectKind = (typeof SOURCE_OBJECT_KINDS)[number];
 
-export const METRICS = ["cpu", "memory", "disk"] as const;
+/** CPU, memory and disk are percentages, the network metrics bytes per second. */
+export const METRICS = ["cpu", "memory", "disk", "network_in", "network_out"] as const;
 export type Metric = (typeof METRICS)[number];
 
 /** Sources are read this often. */
@@ -25,6 +35,10 @@ export interface SourceNic {
   name: string;
   mac: string | null;
   addresses: string[];
+  /** A private network at a provider, to create it if nothing covers the address yet. */
+  network?: { name: string; range: string };
+  /** The addresses are public ones, in the built-in network "Internet". */
+  internet?: boolean;
 }
 
 /** What is known about an object besides its name and state. */
@@ -32,10 +46,15 @@ export interface SourceObjectData {
   /** Guests: the name of the node they are on. */
   node?: string;
   nics?: SourceNic[];
-  /** Percent, 0 to 100. */
+  /** Percent, 0 to 100; network metrics in bytes per second. */
   metrics?: Partial<Record<Metric, number>>;
   /** Why a metric this kind of object has isn't delivered. */
   unavailable?: Partial<Record<Metric, string>>;
+  /** Volumes and storage boxes. */
+  capacityBytes?: number;
+  usedBytes?: number;
+  /** Volumes: the `externalId` of the server it is attached to; null: to none. */
+  server?: string | null;
   /** Leases only. */
   lease?: { mac: string; address: string; hostname: string; static: boolean };
 }
@@ -60,6 +79,8 @@ export const DEFAULT_THRESHOLDS: Record<Metric, Thresholds> = {
   cpu: { warnAt: null, downAt: null },
   memory: { warnAt: 90, downAt: null },
   disk: { warnAt: 80, downAt: 95 },
+  network_in: { warnAt: null, downAt: null },
+  network_out: { warnAt: null, downAt: null },
 };
 
 export function thresholdState(value: number, { warnAt, downAt }: Thresholds): CheckState {
