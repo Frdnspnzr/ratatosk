@@ -4,6 +4,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import { api } from "../api.ts";
+import { describeConnection, endName } from "../components/connections.tsx";
 import { HardwareFields, hardwareBody, hardwareDraft } from "../components/hardware-fields.tsx";
 import { DeleteButton, Empty, FormModal, PageHeader, WithInventory } from "../components/ui.tsx";
 import { formatCalendarDate, formatMoney } from "../format.ts";
@@ -190,6 +191,7 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
     () => navigate({ to: "/workspaces/$workspaceId/hardware", params: { workspaceId } }),
   );
   const devices = inventory.devices.filter((d) => d.hardwareId === item.id);
+  const cables = inventory.connections.filter((c) => c.hardwareId === item.id);
   const facts: [string, string][] = [
     ["Category", item.category],
     ["Manufacturer", item.manufacturer],
@@ -214,7 +216,7 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
             </Button>
             <DeleteButton
               what={hardwareName(item)}
-              note="Linked devices stay, without the link. This can't be undone."
+              note="Linked devices and cables stay, without the link. This can't be undone."
               deletion={deletion}
             />
           </>
@@ -252,6 +254,28 @@ function Details({ inventory, item }: { inventory: Inventory; item: Hardware }) 
                 )}
               >
                 {device.name}
+              </Anchor>
+            ))}
+          </Stack>
+        </Card>
+      )}
+      {cables.length > 0 && (
+        <Card withBorder padding="lg">
+          <Stack gap="xs">
+            <Text fw={600}>Cables</Text>
+            {cables.map((cable) => (
+              <Anchor
+                key={cable.id}
+                renderRoot={(props) => (
+                  <Link
+                    to="/workspaces/$workspaceId/connections"
+                    params={{ workspaceId }}
+                    {...props}
+                  />
+                )}
+              >
+                {endName(inventory, cable.a)} to {endName(inventory, cable.b)} (
+                {describeConnection(cable)})
               </Anchor>
             ))}
           </Stack>

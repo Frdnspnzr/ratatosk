@@ -2,12 +2,15 @@
 import { and, eq } from "drizzle-orm";
 import type {
   clusters,
+  connectionPoints,
+  connections,
   devices,
   hardware,
   interfaces,
   locations,
   networks,
   services,
+  wifis,
 } from "../db/schema.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { notFound } from "./domain.ts";
@@ -15,12 +18,15 @@ import { isUuid } from "./uuid.ts";
 
 type Table =
   | typeof clusters
+  | typeof connectionPoints
+  | typeof connections
   | typeof devices
   | typeof hardware
   | typeof interfaces
   | typeof locations
   | typeof networks
-  | typeof services;
+  | typeof services
+  | typeof wifis;
 
 export async function findInWorkspace<T extends Table>(
   tx: Tx,

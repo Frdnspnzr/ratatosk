@@ -11,6 +11,8 @@ import type {
   AddressMethod,
   CheckConfig,
   CheckOutcome,
+  ConnectionKind,
+  ConnectionPointKind,
   DeviceForm,
   DeviceRole,
   FoundHost,
@@ -27,10 +29,36 @@ export interface DemoWorkspace {
   networks: DemoNetwork[];
   hardware: DemoHardware[];
   devices: DemoDevice[];
+  connectionPoints: DemoConnectionPoint[];
+  wifis: DemoWifi[];
+  connections: DemoConnection[];
   clusters: DemoCluster[];
   /** A service comes after the one it runs in or is managed by. */
   services: DemoService[];
   checks: DemoCheck[];
+}
+
+export interface DemoConnectionPoint {
+  name: string;
+  kind: ConnectionPointKind;
+  location: string;
+}
+
+/** Ends are the names of devices or connection points. */
+export interface DemoConnection {
+  a: string;
+  b: string;
+  kind?: ConnectionKind;
+  cableType?: string;
+  lengthCm?: number;
+  color?: string;
+  hardware?: string;
+}
+
+export interface DemoWifi {
+  ssid: string;
+  network: string;
+  accessPoints: string[];
 }
 
 export interface DemoCluster {
@@ -91,6 +119,7 @@ export interface DemoDevice {
   currentNode?: string;
   interfaces: {
     network: string;
+    wifi?: string;
     name?: string;
     mac?: string;
     hostname?: string;
@@ -267,6 +296,27 @@ function home(today: string): DemoWorkspace {
         interfaces: [{ network: "LAN", mac: mac("02"), addresses: [lan("192.0.2.2")] }],
       },
       {
+        name: "mesh",
+        form: "physical",
+        roles: ["access_point"],
+        location: HOME,
+        interfaces: [{ network: "LAN", mac: mac("03"), addresses: [lan("192.0.2.3")] }],
+      },
+      {
+        name: "tv-switch",
+        form: "physical",
+        roles: ["switch"],
+        location: HOME,
+        interfaces: [],
+      },
+      {
+        name: "console",
+        form: "physical",
+        roles: ["client"],
+        location: HOME,
+        interfaces: [{ network: "LAN", mac: mac("22"), addresses: [lan("192.0.2.22", "dhcp")] }],
+      },
+      {
         name: "nas",
         form: "physical",
         roles: ["server", "storage"],
@@ -334,7 +384,12 @@ function home(today: string): DemoWorkspace {
         roles: ["client"],
         location: HOME,
         interfaces: [
-          { network: "LAN", mac: mac("21"), addresses: [lan("192.0.2.21", "dhcp")] },
+          {
+            network: "LAN",
+            wifi: "Example Home",
+            mac: mac("21"),
+            addresses: [lan("192.0.2.21", "dhcp")],
+          },
           { network: "VPN", addresses: [lan("198.51.100.21")] },
         ],
       },
@@ -346,6 +401,7 @@ function home(today: string): DemoWorkspace {
         interfaces: [
           {
             network: "LAN",
+            wifi: "Example Home",
             mac: PHONE_MAC,
             hostname: "phone.local",
             addresses: [lan("192.0.2.50", "dhcp")],
@@ -366,6 +422,22 @@ function home(today: string): DemoWorkspace {
           { network: "VPN", addresses: [lan("198.51.100.20")] },
         ],
       },
+    ],
+    connectionPoints: [
+      { name: "Fibre line", kind: "provider_line", location: HOME },
+      { name: "Living room socket", kind: "wall_socket", location: HOME },
+    ],
+    wifis: [{ ssid: "Example Home", network: "LAN", accessPoints: ["router", "mesh"] }],
+    connections: [
+      { a: "router", b: "Fibre line", cableType: "Fibre", color: "yellow" },
+      { a: "office-switch", b: "router", cableType: "Cat 6", lengthCm: 1500 },
+      { a: "nas", b: "office-switch", cableType: "Cat 6", lengthCm: 200, hardware: "cable" },
+      { a: "pve1", b: "office-switch", cableType: "Cat 6", lengthCm: 200, hardware: "cable" },
+      { a: "pve2", b: "office-switch", cableType: "Cat 6", lengthCm: 200, hardware: "cable" },
+      { a: "Living room socket", b: "office-switch", cableType: "Cat 7", lengthCm: 1800 },
+      { a: "tv-switch", b: "Living room socket", cableType: "Cat 6", lengthCm: 100 },
+      { a: "console", b: "tv-switch", cableType: "Cat 6", lengthCm: 200, color: "blue" },
+      { a: "mesh", b: "router", kind: "wireless" },
     ],
     clusters: [{ name: "lab", nodes: ["pve1", "pve2"] }],
     services: [
@@ -514,6 +586,9 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
       networks: [],
       hardware: [],
       devices: [],
+      connectionPoints: [],
+      wifis: [],
+      connections: [],
       clusters: [],
       services: [],
       checks: [],

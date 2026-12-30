@@ -5,6 +5,12 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
 import { ChecksCard } from "../components/checks.tsx";
+import {
+  CableHardware,
+  ConnectionModal,
+  describeConnection,
+  EndLink,
+} from "../components/connections.tsx";
 import { DeviceModal } from "../components/device-form.tsx";
 import { InterfaceModal } from "../components/interface-form.tsx";
 import { MetricsCard } from "../components/metrics.tsx";
@@ -19,6 +25,7 @@ import {
   Warning,
   WithInventory,
 } from "../components/ui.tsx";
+import { WayCard } from "../components/way.tsx";
 import {
   type Device,
   hardwareName,
@@ -84,7 +91,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
             </Button>
             <DeleteButton
               what={device.name}
-              note="Its interfaces go with it. This can't be undone."
+              note="Its interfaces and connections go with it. This can't be undone."
               deletion={deletion}
             />
           </>
@@ -100,6 +107,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
       <ThingStatusLine id={device.id} />
       <Placement inventory={inventory} device={device} />
       <Sources device={device} />
+      <WayCard inventory={inventory} device={device} />
 
       <Card withBorder padding="lg">
         <Stack gap="md">
@@ -126,6 +134,8 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
           ))}
         </Stack>
       </Card>
+
+      <ConnectionsCard inventory={inventory} device={device} />
 
       {!(device.roles.length === 1 && device.roles[0] === "client") && (
         <ChecksCard
@@ -201,8 +211,6 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
 
 const ROLE_TEXT = {
   client: "A device that is only a client is not monitored.",
-  switch: "What is plugged in will be listed from version 0.5.",
-  access_point: "Wi-Fi networks it broadcasts will be listed from version 0.5.",
   storage: "Its disks and shares will be listed from version 0.6.",
 } as const;
 
@@ -216,6 +224,24 @@ function RoleSection({
   role: Device["roles"][number];
 }) {
   if (role === "server") return <ServerSection inventory={inventory} device={device} />;
+  if (role === "switch") {
+    const cables = inventory.connections.filter((c) => [c.a.id, c.b.id].includes(device.id));
+    return (
+      <Text size="sm">
+        {cables.length === 1 ? "1 connection" : `${cables.length} connections`}, listed above.
+      </Text>
+    );
+  }
+  if (role === "access_point") {
+    const broadcast = inventory.wifis.filter((w) => w.accessPointIds.includes(device.id));
+    return (
+      <Text size="sm">
+        {broadcast.length > 0
+          ? `Broadcasts ${broadcast.map((w) => w.ssid).join(", ")}.`
+          : "Broadcasts no Wi-Fi yet. Add it under Wi-Fi."}
+      </Text>
+    );
+  }
   if (role !== "router" && role !== "internet_gateway") {
     return (
       <Text size="sm" c="dimmed">
@@ -232,6 +258,58 @@ function RoleSection({
         ? `Gateway of ${networks.map((n) => n.name).join(", ")}.`
         : "Not marked as the gateway of a network. Edit an interface to do that."}
     </Text>
+  );
+}
+
+/** What is plugged into it or linked to it, each seen from here. */
+function ConnectionsCard({ inventory, device }: { inventory: Inventory; device: Device }) {
+  const canEdit = useCanEdit();
+  const [adding, setAdding] = useState(false);
+  const connections = inventory.connections.filter((c) => [c.a.id, c.b.id].includes(device.id));
+  return (
+    <Card withBorder padding="lg">
+      <Stack gap="md">
+        <Group justify="space-between">
+          <Title order={3}>Connections</Title>
+          {canEdit && (
+            <Button
+              size="xs"
+              variant="light"
+              leftSection={<IconPlus size={14} />}
+              onClick={() => setAdding(true)}
+            >
+              Add connection
+            </Button>
+          )}
+        </Group>
+        {connections.length === 0 && (
+          <Text size="sm" c="dimmed">
+            No cable or wireless link documented.
+          </Text>
+        )}
+        {connections.map((connection) => (
+          <Stack key={connection.id} gap={2}>
+            <Group gap="xs">
+              <EndLink
+                inventory={inventory}
+                end={connection.a.id === device.id ? connection.b : connection.a}
+              />
+              <Text size="sm" c="dimmed">
+                {describeConnection(connection)}
+              </Text>
+            </Group>
+            <CableHardware inventory={inventory} connection={connection} />
+          </Stack>
+        ))}
+      </Stack>
+      {adding && (
+        <ConnectionModal
+          inventory={inventory}
+          from={{ type: "device", id: device.id }}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -371,6 +449,7 @@ function InterfaceRow({
     ),
   );
   const network = inventory.networks.find((n) => n.id === entry.networkId);
+  const wifi = inventory.wifis.find((w) => w.id === entry.wifiId);
   if (!network) return null;
   const warnings = warningsOf(inventory, network).filter((w) => w.deviceId === device.id);
   const label = `interface in ${network.name}`;
@@ -392,7 +471,9 @@ function InterfaceRow({
             {network.name}
           </Anchor>
           <Text size="sm" c="dimmed">
-            {[entry.name, entry.hostname, entry.gateway && "Gateway"].filter(Boolean).join(" · ")}
+            {[entry.name, entry.hostname, wifi && `Wi-Fi ${wifi.ssid}`, entry.gateway && "Gateway"]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
         </Group>
         {entry.addresses.map(({ address, method, source, gone }) => (

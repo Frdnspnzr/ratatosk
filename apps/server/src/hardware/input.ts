@@ -1,6 +1,7 @@
 import { HARDWARE_CONDITIONS } from "@ratatosk/core";
+import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { hardware, locations } from "../db/schema.ts";
+import { connections, devices, hardware, locations } from "../db/schema.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { calendarDate } from "../lib/schemas.ts";
 import type { Tx } from "../workspaces/create.ts";
@@ -46,4 +47,31 @@ export async function insertHardware(
     .values({ ...input, workspaceId })
     .returning({ id: hardware.id });
   return (row as { id: string }).id;
+}
+
+/** How many units of it are taken: devices and cables linked to it, except the one being saved. */
+export async function linkedUnits(
+  tx: Tx,
+  hardwareId: string,
+  except: { deviceId?: string | undefined; connectionId?: string | undefined } = {},
+): Promise<number> {
+  const [asDevices] = await tx
+    .select({ n: count() })
+    .from(devices)
+    .where(
+      and(
+        eq(devices.hardwareId, hardwareId),
+        except.deviceId ? ne(devices.id, except.deviceId) : undefined,
+      ),
+    );
+  const [asCables] = await tx
+    .select({ n: count() })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.hardwareId, hardwareId),
+        except.connectionId ? ne(connections.id, except.connectionId) : undefined,
+      ),
+    );
+  return (asDevices?.n ?? 0) + (asCables?.n ?? 0);
 }

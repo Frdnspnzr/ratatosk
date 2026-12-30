@@ -6,7 +6,7 @@ import {
   normalizeIp,
   normalizeMac,
 } from "@ratatosk/core";
-import { and, count, eq, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
   checks,
@@ -17,7 +17,10 @@ import {
   locations,
   networks,
   services,
+  wifiAccessPoints,
+  wifis,
 } from "../db/schema.ts";
+import { linkedUnits } from "../hardware/input.ts";
 import { conflict, listNames } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import type { Tx } from "../workspaces/create.ts";
@@ -94,6 +97,18 @@ export async function assertRolesFree(
     const used = [...guests, ...hosted].map((row) => row.name);
     if (used.length > 0) throw refuse(`${listNames(used)} run on it, so it stays a server.`);
   }
+  if (!roles.includes("access_point")) {
+    const broadcast = await tx
+      .select({ name: wifis.ssid })
+      .from(wifiAccessPoints)
+      .innerJoin(wifis, eq(wifis.id, wifiAccessPoints.wifiId))
+      .where(eq(wifiAccessPoints.deviceId, device.id));
+    if (broadcast.length > 0) {
+      throw refuse(
+        `It broadcasts ${listNames(broadcast.map((w) => w.name))}, so it stays an access point.`,
+      );
+    }
+  }
   if (roles.length === 1 && roles[0] === "client") {
     const [check] = await tx
       .select({ id: checks.id })
@@ -120,6 +135,7 @@ const macAddress = z.string().transform((value, context) => {
 
 export const interfaceInput = z.object({
   networkId: z.uuid(),
+  wifiId: z.uuid().nullable().default(null),
   name: z.string().trim().max(64).default(""),
   mac: macAddress.nullable().default(null),
   hostname: z.string().trim().max(253).default(""),
@@ -142,15 +158,8 @@ export async function assertDeviceLinks(
   }
   if (!input.hardwareId) return;
   const item = await findInWorkspace(tx, hardware, workspaceId, input.hardwareId, "Hardware");
-  const [linked] = await tx
-    .select({ n: count() })
-    .from(devices)
-    .where(and(eq(devices.hardwareId, item.id), deviceId ? ne(devices.id, deviceId) : undefined));
-  if ((linked?.n ?? 0) >= item.quantity) {
-    throw conflict(
-      "units_in_use",
-      `All ${item.quantity} of this hardware are linked to devices already.`,
-    );
+  if ((await linkedUnits(tx, item.id, { deviceId })) >= item.quantity) {
+    throw conflict("units_in_use", `All ${item.quantity} of this hardware are linked already.`);
   }
 }
 
@@ -163,6 +172,12 @@ export async function assertInterface(
   interfaceId?: string,
 ) {
   const network = await findInWorkspace(tx, networks, workspaceId, input.networkId, "Network");
+  if (input.wifiId) {
+    const wifi = await findInWorkspace(tx, wifis, workspaceId, input.wifiId, "Wi-Fi");
+    if (wifi.networkId !== network.id) {
+      throw conflict("wifi_network", `${wifi.ssid} is not a Wi-Fi of ${network.name}.`);
+    }
+  }
   if (!input.gateway) return;
   if (network.kind === "internet") {
     throw conflict("no_gateway", "The internet has no gateway.");

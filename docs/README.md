@@ -9,6 +9,7 @@
 | [architecture.md](architecture.md)                   | System overview, repository layout, runtime                             |
 | [platform.md](platform.md)                           | Users, workspaces, roles, single-person mode                            |
 | [domain/inventory.md](domain/inventory.md)           | Locations, devices, networks, hardware, discovery and their rules       |
+| [domain/network.md](domain/network.md)               | Connections, Wi-Fi, the way to the internet and the map                 |
 | [domain/monitoring.md](domain/monitoring.md)         | Clusters, services, checks and status                                   |
 | [domain/integrations.md](domain/integrations.md)     | Sources, objects, metrics, Proxmox VE and AdGuard Home                  |
 | [operations/deployment.md](operations/deployment.md) | Running Ratatosk with Docker                                            |

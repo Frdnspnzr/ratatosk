@@ -3,7 +3,7 @@
 id: RTK-20
 title: Wi-Fi
 type: Feature
-status: Backlog
+status: Implemented
 priority: high
 labels: [Networks]
 milestone: "0.5"

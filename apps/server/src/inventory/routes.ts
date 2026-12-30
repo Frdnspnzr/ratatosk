@@ -8,16 +8,21 @@ import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import { checkRoutes } from "../checks/routes.ts";
 import { clusterRoutes } from "../clusters/routes.ts";
+import { connectionRoutes } from "../connections/routes.ts";
 import type { Database } from "../db/client.ts";
 import {
   checks,
   clusters,
+  connectionPoints,
+  connections,
   devices,
   hardware,
   interfaces,
   locations,
   networks,
   services,
+  wifiAccessPoints,
+  wifis,
 } from "../db/schema.ts";
 import { deviceRoutes } from "../devices/routes.ts";
 import { discoveryRoutes } from "../discovery/routes.ts";
@@ -39,6 +44,7 @@ import {
   shownAddresses,
 } from "../sources/objects.ts";
 import { sourceRoutes } from "../sources/routes.ts";
+import { wifiRoutes } from "../wifi/routes.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 export function inventoryRoutes({
@@ -70,6 +76,10 @@ export function inventoryRoutes({
         checkRows,
         objects,
         metricRows,
+        pointRows,
+        connectionRows,
+        wifiRows,
+        accessPointRows,
       ] = await Promise.all([
         db
           .select({ id: locations.id, name: locations.name })
@@ -110,6 +120,7 @@ export function inventoryRoutes({
             id: interfaces.id,
             deviceId: interfaces.deviceId,
             networkId: interfaces.networkId,
+            wifiId: interfaces.wifiId,
             name: interfaces.name,
             mac: interfaces.mac,
             hostname: interfaces.hostname,
@@ -170,7 +181,38 @@ export function inventoryRoutes({
           .orderBy(asc(checks.createdAt), asc(checks.id)),
         loadObjects(db as unknown as Tx, id),
         loadSettings(db as unknown as Tx, id),
+        db
+          .select({
+            id: connectionPoints.id,
+            name: connectionPoints.name,
+            kind: connectionPoints.kind,
+            locationId: connectionPoints.locationId,
+            notes: connectionPoints.notes,
+          })
+          .from(connectionPoints)
+          .where(eq(connectionPoints.workspaceId, id))
+          .orderBy(asc(connectionPoints.name)),
+        db
+          .select()
+          .from(connections)
+          .where(eq(connections.workspaceId, id))
+          .orderBy(asc(connections.createdAt), asc(connections.id)),
+        db
+          .select({
+            id: wifis.id,
+            ssid: wifis.ssid,
+            networkId: wifis.networkId,
+            notes: wifis.notes,
+          })
+          .from(wifis)
+          .where(eq(wifis.workspaceId, id))
+          .orderBy(asc(wifis.ssid), asc(wifis.createdAt)),
+        db.select().from(wifiAccessPoints).where(eq(wifiAccessPoints.workspaceId, id)),
       ]);
+      const end = (deviceId: string | null, pointId: string | null) =>
+        deviceId
+          ? { type: "device" as const, id: deviceId }
+          : { type: "point" as const, id: pointId as string };
       return c.json({
         locations: locationRows,
         networks: networkRows,
@@ -206,6 +248,24 @@ export function inventoryRoutes({
           nodeFrom: deliveredNodeOf(device.id, objects)?.source ?? null,
         })),
         hardware: hardwareRows,
+        connectionPoints: pointRows,
+        connections: connectionRows.map((row) => ({
+          id: row.id,
+          kind: row.kind,
+          a: end(row.aDeviceId, row.aPointId),
+          b: end(row.bDeviceId, row.bPointId),
+          label: row.label,
+          cableType: row.cableType,
+          lengthCm: row.lengthCm,
+          color: row.color,
+          hardwareId: row.hardwareId,
+        })),
+        wifis: wifiRows.map((wifi) => ({
+          ...wifi,
+          accessPointIds: accessPointRows
+            .filter((entry) => entry.wifiId === wifi.id)
+            .map((entry) => entry.deviceId),
+        })),
         clusters: clusterRows,
         services: serviceRows,
         checks: checkRows.map((check) => ({
@@ -230,5 +290,7 @@ export function inventoryRoutes({
     .route("/", serviceRoutes({ db, mw }))
     .route("/", checkRoutes({ db, mw }))
     .route("/", monitoringRoutes({ db, now, mw }))
+    .route("/", connectionRoutes({ db, mw }))
+    .route("/", wifiRoutes({ db, mw }))
     .route("/", sourceRoutes({ db, now, mw, secrets, connector }));
 }
