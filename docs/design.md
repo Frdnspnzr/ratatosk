@@ -23,4 +23,4 @@ How the UI looks. Built with Mantine components and its theme
 - **Lists are compact tables** in a card, grouped by location, with children indented below their
   cluster.
 - **A device page** starts with its way to the internet, then metrics, what is attached and running,
-  interfaces, recent changes. A device with several roles has one section per role.
+  connections, interfaces, recent changes. A device with several roles has one section per role.

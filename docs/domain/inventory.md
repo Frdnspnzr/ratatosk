@@ -30,14 +30,15 @@ Refused with `409 { error, message }`, where `message` says what stands in the w
 - The internet can't be changed or deleted and has no gateway.
 - A network has at most one gateway, an interface of a router or internet gateway. That role can't be
   removed while the device is a gateway.
-- Hardware links at most as many devices as its quantity.
+- Hardware links at most as many devices and cables as its quantity.
+- Connections and Wi-Fi have [their own rules](network.md#rules).
 - Location names are unique, ignoring case.
 
 Pointed out, not refused: an address outside its network's ranges (judged only against ranges of the
 same family, link-local excepted) or used twice in one network (`addressWarnings` in
 `packages/core`).
 
-Deleting a device removes its interfaces. Deleting hardware only removes the link.
+Deleting a device removes its interfaces and connections. Deleting hardware only removes the link.
 
 ## Values
 

@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, interfaces, networks } from "../db/schema.ts";
+import { devices, interfaces, networks, wifis } from "../db/schema.ts";
 import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { jsonBody } from "../lib/validate.ts";
@@ -88,6 +88,14 @@ export function networkRoutes({
           .orderBy(devices.name);
         if (members.length > 0) {
           throw conflict("in_use", `Still in use by ${listNames(members.map((m) => m.name))}.`);
+        }
+        const wireless = await tx
+          .select({ name: wifis.ssid })
+          .from(wifis)
+          .where(eq(wifis.networkId, network.id))
+          .orderBy(wifis.ssid);
+        if (wireless.length > 0) {
+          throw conflict("in_use", `It has the Wi-Fi ${listNames(wireless.map((w) => w.name))}.`);
         }
         await tx.delete(networks).where(eq(networks.id, network.id));
       });

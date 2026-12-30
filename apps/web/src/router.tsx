@@ -17,6 +17,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
   useParams,
@@ -27,6 +28,7 @@ import { queryClient } from "./query-client.ts";
 import { AccountPage } from "./routes/account.tsx";
 import { LoginPage, SetupPage } from "./routes/auth.tsx";
 import { ClustersPage } from "./routes/clusters.tsx";
+import { ConnectionsPage } from "./routes/connections.tsx";
 import { DashboardPage } from "./routes/dashboard.tsx";
 import { DevicePage } from "./routes/device.tsx";
 import { DevicesPage } from "./routes/devices.tsx";
@@ -41,6 +43,7 @@ import { PlannedPage } from "./routes/planned.tsx";
 import { ServicePage, ServicesPage } from "./routes/services.tsx";
 import { SystemPage } from "./routes/system.tsx";
 import { UsersPage } from "./routes/users.tsx";
+import { WifiPage } from "./routes/wifi.tsx";
 import { WorkspaceSettingsPage, WorkspacesPage } from "./routes/workspaces.tsx";
 import { openSearch, Search } from "./search.tsx";
 import { findSection } from "./sections.ts";
@@ -318,6 +321,23 @@ const integrationsRoute = createRoute({
   component: IntegrationsPage,
 });
 
+const wifiRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/wifi",
+  component: WifiPage,
+});
+const connectionsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/connections",
+  component: ConnectionsPage,
+});
+const mapRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/map",
+  // With its graph library only when somebody looks at it.
+  component: lazyRouteComponent(() => import("./routes/map.tsx"), "MapPage"),
+});
+
 /** Areas that aren't built yet (sections.ts). A finished area gets its own route, which wins. */
 const plannedRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -380,6 +400,9 @@ export const router = createRouter({
         servicesRoute,
         serviceRoute,
         integrationsRoute,
+        wifiRoute,
+        connectionsRoute,
+        mapRoute,
         plannedRoute,
       ]),
       accountSettingsRoute,

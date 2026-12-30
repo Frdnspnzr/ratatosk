@@ -53,6 +53,9 @@ _Avoid_: link, wire, uplink.
 **Connection point**: a passive end of a connection: a wall socket, a patch panel, the
 **provider line** where the documented world ends and the internet begins.
 
+**Way**: how a device reaches the provider line, over connections, Wi-Fi and the host it runs on.
+Computed, never entered.
+
 **Domain**: a DNS name with an expectation where it points: at a service's current host, at a
 device, or at a fixed value.
 

@@ -22,6 +22,9 @@ export type Location = Inventory["locations"][number];
 export type Cluster = Inventory["clusters"][number];
 export type Service = Inventory["services"][number];
 export type Check = Inventory["checks"][number];
+export type Connection = Inventory["connections"][number];
+export type ConnectionPoint = Inventory["connectionPoints"][number];
+export type Wifi = Inventory["wifis"][number];
 export type { DeviceForm, DeviceRole };
 
 export const inventoryQuery = (workspaceId: string) =>
@@ -114,9 +117,10 @@ export function useChange<TInput, TResult = unknown>(
 export const hardwareName = (item: Hardware) =>
   [item.manufacturer, item.model].filter(Boolean).join(" ") || item.category;
 
-/** How many devices are linked to it. */
+/** How many devices and cables are linked to it. */
 export const unitsInUse = (inventory: Inventory, hardwareId: string) =>
-  inventory.devices.filter((device) => device.hardwareId === hardwareId).length;
+  inventory.devices.filter((device) => device.hardwareId === hardwareId).length +
+  inventory.connections.filter((connection) => connection.hardwareId === hardwareId).length;
 
 export const deviceAddresses = (device: Device) =>
   device.interfaces

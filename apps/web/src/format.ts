@@ -44,4 +44,12 @@ const curveTimeFormats = {
 export const formatCurveTime = (value: number, range: keyof typeof curveTimeFormats) =>
   curveTimeFormats[range].format(value);
 
+const lengthFormat = new Intl.NumberFormat(LOCALE, {
+  style: "unit",
+  unit: "meter",
+  maximumFractionDigits: 2,
+});
+/** A length stored in centimetres: `formatLength(250)` → "2.5 m". */
+export const formatLength = (centimetres: number) => lengthFormat.format(centimetres / 100);
+
 export const formatPercent = (value: number) => `${Math.round(value)} %`;

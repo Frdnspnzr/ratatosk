@@ -21,5 +21,4 @@ What was bought, when, for how much, and is it still under warranty?
 
 ## Notes
 
-"In use" counts linked devices. Storages and cables can be linked once they exist (0.5, 0.6), so a
-box of cables shows none in use until then.
+"In use" counts linked devices and cables (RTK-19). Storages can be linked once they exist (0.6).

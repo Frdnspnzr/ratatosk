@@ -9,5 +9,6 @@ export * from "./password.ts";
 export * from "./probe.ts";
 export * from "./search.ts";
 export * from "./status.ts";
+export * from "./topology.ts";
 export * from "./user.ts";
 export * from "./workspace.ts";

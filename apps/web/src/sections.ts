@@ -78,28 +78,16 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "wifi",
         label: "Wi-Fi",
         icon: IconWifi,
-        planned: {
-          text: "Wireless networks, the access points that broadcast them and the devices that join.",
-          milestone: "0.5",
-        },
       },
       {
         path: "connections",
         label: "Connections",
         icon: IconRoute,
-        planned: {
-          text: "Which cable goes from where to where, wireless links between access points, and the line to your provider.",
-          milestone: "0.5",
-        },
       },
       {
         path: "map",
         label: "Map",
         icon: IconMap2,
-        planned: {
-          text: "Your network as a picture, by cables or by logical networks.",
-          milestone: "0.5",
-        },
       },
       {
         path: "domains",

@@ -5,6 +5,8 @@
  */
 import {
   type CheckConfig,
+  CONNECTION_KINDS,
+  CONNECTION_POINT_KINDS,
   DEVICE_FORMS,
   DEVICE_ROLES,
   HARDWARE_CONDITIONS,
@@ -23,6 +25,7 @@ import {
   type AnyPgColumn,
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -374,6 +377,38 @@ export const networks = pgTable(
   ],
 );
 
+/** A wireless access to a network, named by its SSID (GLOSSARY.md). */
+export const wifis = pgTable(
+  "wifis",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    ssid: text().notNull(),
+    networkId: uuid()
+      .notNull()
+      .references(() => networks.id),
+    notes: freeText(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** The access points that broadcast a Wi-Fi. */
+export const wifiAccessPoints = pgTable(
+  "wifi_access_points",
+  {
+    workspaceId: workspaceId(),
+    wifiId: uuid()
+      .notNull()
+      .references(() => wifis.id, { onDelete: "cascade" }),
+    deviceId: uuid()
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.wifiId, t.deviceId] }), index().on(t.workspaceId)],
+);
+
 /** A device's presence in exactly one network (GLOSSARY.md). */
 export const interfaces = pgTable(
   "interfaces",
@@ -386,6 +421,8 @@ export const interfaces = pgTable(
     networkId: uuid()
       .notNull()
       .references(() => networks.id),
+    /** The Wi-Fi it joins, one of its network's. */
+    wifiId: uuid().references(() => wifis.id),
     name: freeText(),
     mac: text(),
     hostname: freeText(),
@@ -398,6 +435,54 @@ export const interfaces = pgTable(
     index().on(t.workspaceId),
     index().on(t.deviceId),
     uniqueIndex("interfaces_one_gateway").on(t.networkId).where(sql`${t.gateway}`),
+  ],
+);
+
+export const connectionPointKind = pgEnum("connection_point_kind", CONNECTION_POINT_KINDS);
+
+/** A passive end of a connection (GLOSSARY.md). */
+export const connectionPoints = pgTable(
+  "connection_points",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    kind: connectionPointKind().notNull(),
+    locationId: uuid().references(() => locations.id),
+    notes: freeText(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+export const connectionKind = pgEnum("connection_kind", CONNECTION_KINDS);
+
+/** A cable or wireless link between two ends, without ports (ADR 0110). */
+export const connections = pgTable(
+  "connections",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    kind: connectionKind().notNull(),
+    // Each end is a device or a connection point.
+    aDeviceId: uuid().references(() => devices.id, { onDelete: "cascade" }),
+    aPointId: uuid().references(() => connectionPoints.id),
+    bDeviceId: uuid().references(() => devices.id, { onDelete: "cascade" }),
+    bPointId: uuid().references(() => connectionPoints.id),
+    label: freeText(),
+    /** Of a cable: its type ("Cat 6"), length, color and the hardware it is a unit of. */
+    cableType: freeText(),
+    lengthCm: integer(),
+    color: freeText(),
+    hardwareId: uuid().references(() => hardware.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    check("connections_end_a", sql`num_nonnulls(${t.aDeviceId}, ${t.aPointId}) = 1`),
+    check("connections_end_b", sql`num_nonnulls(${t.bDeviceId}, ${t.bPointId}) = 1`),
   ],
 );
 

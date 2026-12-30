@@ -5,10 +5,12 @@ import { searchEntries } from "@ratatosk/core";
 import {
   IconBox,
   IconCpu,
+  IconPlug,
   IconReceipt2,
   IconSearch,
   IconServer2,
   IconTopologyStar3,
+  IconWifi,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -49,6 +51,18 @@ function entries(inventory: Inventory) {
       name: cluster.name,
       terms: [],
     })),
+    ...inventory.wifis.map((wifi) => ({
+      id: wifi.id,
+      kind: "wifi" as const,
+      name: wifi.ssid,
+      terms: [],
+    })),
+    ...inventory.connectionPoints.map((point) => ({
+      id: point.id,
+      kind: "point" as const,
+      name: point.name,
+      terms: [],
+    })),
     ...inventory.hardware.map((item) => ({
       id: item.id,
       kind: "hardware" as const,
@@ -64,6 +78,8 @@ const KINDS = {
   hardware: { label: "Hardware", icon: IconReceipt2 },
   service: { label: "Service", icon: IconBox },
   cluster: { label: "Cluster", icon: IconCpu },
+  wifi: { label: "Wi-Fi", icon: IconWifi },
+  point: { label: "Connection point", icon: IconPlug },
 } as const;
 
 export function Search({ workspaceId }: { workspaceId: string }) {
@@ -88,6 +104,10 @@ export function Search({ workspaceId }: { workspaceId: string }) {
         to: "/workspaces/$workspaceId/services/$serviceId",
         params: { workspaceId, serviceId: id },
       });
+    } else if (kind === "wifi") {
+      navigate({ to: "/workspaces/$workspaceId/wifi", params: { workspaceId } });
+    } else if (kind === "point") {
+      navigate({ to: "/workspaces/$workspaceId/connections", params: { workspaceId } });
     } else if (kind === "cluster") {
       navigate({ to: "/workspaces/$workspaceId/clusters", params: { workspaceId } });
     } else {

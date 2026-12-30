@@ -173,11 +173,16 @@ async function seedWorkspace({
     hardware.set(key, await create("hardware", body));
   }
   const devices = new Map<string, string>();
+  const wifis = new Map<string, string>();
   const clusters = new Map<string, string>();
   // Virtual devices last: their cluster needs its nodes first.
   const virtualLast = [...workspace.devices].sort(
     (a, b) => Number(a.form === "virtual") - Number(b.form === "virtual"),
   );
+  // Access points come later, but interfaces join a Wi-Fi as they are created.
+  for (const { ssid, network } of workspace.wifis) {
+    wifis.set(ssid, await create("wifis", { ssid, networkId: networks.get(network) }));
+  }
   for (const {
     interfaces,
     location,
@@ -198,14 +203,41 @@ async function seedWorkspace({
       locationId: locations.get(location),
       hardwareId: key ? hardware.get(key) : null,
     });
-    for (const { network, addresses, ...entry } of interfaces) {
+    for (const { network, wifi, addresses, ...entry } of interfaces) {
       await create(`devices/${deviceId}/interfaces`, {
         ...entry,
+        wifiId: wifi ? wifis.get(wifi) : null,
         networkId: networks.get(network),
         addresses: addresses.map(([address, method]) => ({ address, method })),
       });
     }
     devices.set(device.name, deviceId);
+  }
+  for (const { ssid, network, accessPoints } of workspace.wifis) {
+    const res = await client.request("PUT", `${base}/wifis/${wifis.get(ssid)}`, {
+      ssid,
+      networkId: networks.get(network),
+      accessPointIds: accessPoints.map((name) => devices.get(name)),
+    });
+    if (!res.ok) throw new Error(`demo seed: access points → ${res.status} ${await res.text()}`);
+  }
+  const points = new Map<string, string>();
+  for (const { location, ...point } of workspace.connectionPoints) {
+    const body = { ...point, locationId: locations.get(location) };
+    points.set(point.name, await create("connection-points", body));
+  }
+  const end = (name: string) => {
+    const point = points.get(name);
+    return point ? { type: "point", id: point } : { type: "device", id: devices.get(name) };
+  };
+  for (const { a, b, kind = "cable", hardware: key, ...cable } of workspace.connections) {
+    await create("connections", {
+      ...cable,
+      kind,
+      a: end(a),
+      b: end(b),
+      hardwareId: key ? hardware.get(key) : null,
+    });
   }
   const services = new Map<string, string>();
   for (const { name, host, parent, managedBy, urls = [] } of workspace.services) {

@@ -39,6 +39,7 @@ export function InterfaceModal({
     entry?.networkId ?? inventory.networks.find((n) => n.kind !== "internet")?.id ?? null,
   );
   const [name, setName] = useState(entry?.name ?? "");
+  const [wifiId, setWifiId] = useState(entry?.wifiId ?? null);
   const [mac, setMac] = useState(entry?.mac ?? "");
   const [hostname, setHostname] = useState(entry?.hostname ?? "");
   const [gateway, setGateway] = useState(entry?.gateway ?? false);
@@ -53,10 +54,13 @@ export function InterfaceModal({
     })),
   );
   const network = inventory.networks.find((n) => n.id === networkId);
+  const wifis = inventory.wifis.filter((w) => w.networkId === networkId);
 
   const save = useChange(async () => {
     const json = {
       networkId: networkId ?? "",
+      // One of another network went with the change of network.
+      wifiId: wifis.some((w) => w.id === wifiId) ? wifiId : null,
       name,
       mac: mac.trim() || null,
       hostname,
@@ -94,6 +98,16 @@ export function InterfaceModal({
         value={networkId}
         onChange={setNetworkId}
       />
+      {wifis.length > 0 && (
+        <Select
+          label="Joins Wi-Fi"
+          placeholder="None: wired or virtual"
+          clearable
+          data={wifis.map((w) => ({ value: w.id, label: w.ssid }))}
+          value={wifiId}
+          onChange={setWifiId}
+        />
+      )}
       <Group grow>
         <TextInput
           label="Interface name"

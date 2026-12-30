@@ -65,3 +65,18 @@ export const OBJECT_STATE_LABELS = { up: "Running", down: "Stopped", unknown: "U
 export const METRIC_LABELS = { cpu: "CPU", memory: "Memory", disk: "Disk" } as const;
 
 export const RANGE_LABELS = { day: "Day", week: "Week", year: "Year" } as const;
+
+export const CONNECTION_KIND_LABELS = { cable: "Cable", wireless: "Wireless link" } as const;
+
+export const POINT_KIND_LABELS = {
+  wall_socket: "Wall socket",
+  patch_panel: "Patch panel",
+  provider_line: "Provider line",
+} as const;
+
+export const VIA_LABELS = {
+  cable: "Cable",
+  wireless: "Wireless link",
+  wifi: "Wi-Fi",
+  runs_on: "Runs on",
+} as const;

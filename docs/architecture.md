@@ -60,7 +60,8 @@ apps/
       workspaces/    /api/workspaces: workspaces, members, invitations
       probes/        where probes report, and /api/workspaces/:id/probes
       inventory/     one read of everything documented; mounts the areas below
-      locations/ devices/ networks/ hardware/   changes, one directory per area
+      locations/ devices/ networks/ hardware/ connections/ wifi/
+                     changes, one directory per area
       discovery/     scans, what they found, creating devices from it (ADR 0107)
       clusters/ services/ checks/
                      changes; checks/probe.ts is the probe's side of checks (ADR 0108)

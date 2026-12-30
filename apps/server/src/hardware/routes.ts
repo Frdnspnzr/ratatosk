@@ -1,13 +1,13 @@
 /** Hardware inventory (RTK-7): `/api/workspaces/:workspaceId/hardware`. */
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, hardware, locations } from "../db/schema.ts";
+import { hardware, locations } from "../db/schema.ts";
 import { changeWorkspace, conflict, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { jsonBody } from "../lib/validate.ts";
-import { hardwareInput, insertHardware } from "./input.ts";
+import { hardwareInput, insertHardware, linkedUnits } from "./input.ts";
 
 export function hardwareRoutes({
   db,
@@ -48,14 +48,11 @@ export function hardwareRoutes({
           if (input.locationId) {
             await findInWorkspace(tx, locations, workspaceId, input.locationId, "Location");
           }
-          const [linked] = await tx
-            .select({ n: count() })
-            .from(devices)
-            .where(eq(devices.hardwareId, id));
-          if ((linked?.n ?? 0) > input.quantity) {
+          const linked = await linkedUnits(tx, id);
+          if (linked > input.quantity) {
             throw conflict(
               "units_in_use",
-              `${linked?.n} devices are linked to it, so the quantity can't be ${input.quantity}.`,
+              `${linked} devices or cables are linked to it, so the quantity can't be ${input.quantity}.`,
             );
           }
           await tx.update(hardware).set(input).where(eq(hardware.id, id));
@@ -73,7 +70,7 @@ export function hardwareRoutes({
           c.req.param("hardwareId"),
           "Hardware",
         );
-        // Linked devices stay; they just aren't linked any more.
+        // Linked devices and cables stay; they just aren't linked any more.
         await tx.delete(hardware).where(eq(hardware.id, id));
       });
       return c.body(null, 204);

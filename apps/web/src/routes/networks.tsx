@@ -181,6 +181,26 @@ function Details({ inventory, network }: { inventory: Inventory; network: Networ
           </Text>
         ))}
       </Group>
+      {inventory.wifis.some((w) => w.networkId === network.id) && (
+        <Group gap="xs">
+          <Text size="sm" c="dimmed">
+            Wi-Fi
+          </Text>
+          {inventory.wifis
+            .filter((w) => w.networkId === network.id)
+            .map((wifi) => (
+              <Anchor
+                key={wifi.id}
+                size="sm"
+                renderRoot={(props) => (
+                  <Link to="/workspaces/$workspaceId/wifi" params={{ workspaceId }} {...props} />
+                )}
+              >
+                {wifi.ssid}
+              </Anchor>
+            ))}
+        </Group>
+      )}
       {rows.length === 0 ? (
         <Empty>No device is in this network yet.</Empty>
       ) : (

@@ -20,6 +20,9 @@ const inventory = {
   clusters: [],
   services: [],
   checks: [],
+  connections: [],
+  connectionPoints: [],
+  wifis: [],
   devices: [{ id: "d1", name: "nas", form: "physical", roles: ["server"], interfaces: [] }],
 };
 
