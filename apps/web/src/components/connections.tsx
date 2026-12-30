@@ -1,5 +1,14 @@
 /** Connections and connection points: their dialogs and how they are written (RTK-19). */
-import { Anchor, Group, NumberInput, Select, Text, Textarea, TextInput } from "@mantine/core";
+import {
+  Anchor,
+  Button,
+  Group,
+  NumberInput,
+  Select,
+  Text,
+  Textarea,
+  TextInput,
+} from "@mantine/core";
 import type { ConnectionEnd, ConnectionKind, ConnectionPointKind } from "@ratatosk/core";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -13,11 +22,12 @@ import {
   mainLocationId,
   send,
   unitsInUse,
+  useCanEdit,
   useChange,
   useWorkspaceId,
 } from "../inventory.ts";
 import { CONNECTION_KIND_LABELS, options, POINT_KIND_LABELS } from "../labels.ts";
-import { FormModal } from "./ui.tsx";
+import { DeleteButton, FormModal } from "./ui.tsx";
 
 export const endName = (inventory: Inventory, end: ConnectionEnd) =>
   (end.type === "device" ? inventory.devices : inventory.connectionPoints).find(
@@ -86,6 +96,49 @@ export function CableHardware({
       >
         {hardwareName(item)}
       </Anchor>
+    </Group>
+  );
+}
+
+/** Edit and delete, wherever a connection is listed. */
+export function ConnectionActions({
+  inventory,
+  connection,
+}: {
+  inventory: Inventory;
+  connection: Connection;
+}) {
+  const workspaceId = useWorkspaceId();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState(false);
+  const deletion = useChange(() =>
+    send(
+      api.workspaces[":workspaceId"].connections[":connectionId"].$delete({
+        param: { workspaceId, connectionId: connection.id },
+      }),
+    ),
+  );
+  if (!canEdit) return null;
+  const what = `connection from ${endName(inventory, connection.a)} to ${endName(inventory, connection.b)}`;
+  return (
+    <Group justify="flex-end" gap="xs" wrap="nowrap">
+      <Button
+        size="xs"
+        variant="subtle"
+        color="gray"
+        aria-label={`Edit ${what}`}
+        onClick={() => setEditing(true)}
+      >
+        Edit
+      </Button>
+      <DeleteButton what={what} deletion={deletion} />
+      {editing && (
+        <ConnectionModal
+          inventory={inventory}
+          connection={connection}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </Group>
   );
 }
