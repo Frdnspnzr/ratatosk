@@ -31,6 +31,7 @@ const inventory = {
   storages: [],
   clusters: [],
   services: [],
+  domains: [],
   checks: [],
   connectionPoints: [],
   wifis: [],

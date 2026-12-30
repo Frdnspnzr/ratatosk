@@ -51,9 +51,11 @@ export const loadSettings = (tx: Tx, workspaceId: string) =>
 export const isCurrent = (object: SourceObject, now: Date) =>
   !object.goneAt && !object.source.error && !isSourceStale(object.source.lastSuccessAt, now);
 
-/** The objects assigned to a device or a storage. */
+/** The objects assigned to a device, a storage or a service. */
 export const assignedTo = (objects: readonly SourceObject[], id: string) =>
-  objects.filter((object) => object.deviceId === id || object.storageId === id);
+  objects.filter(
+    (object) => object.deviceId === id || object.storageId === id || object.serviceId === id,
+  );
 
 const delivers = (object: SourceObject, metric: Metric) =>
   object.data.metrics?.[metric] !== undefined || object.data.unavailable?.[metric] !== undefined;
@@ -100,10 +102,27 @@ function stateFinding(object: SourceObject, now: Date): Finding {
   const name = object.source.name;
   if (object.goneAt) return { state: "unknown", message: `${name} no longer has it` };
   if (!isCurrent(object, now)) return { state: "unknown", message: `${name} can't be read` };
+  if (object.kind === "healthcheck") {
+    if (object.state === "up") return { state: "ok", message: "" };
+    if (object.state === "late") {
+      return { state: "warning", message: `${object.name} is late, says ${name}` };
+    }
+    if (object.state === "down") {
+      return { state: "down", message: `${object.name} is down, says ${name}` };
+    }
+    return { state: "unknown", message: `${name} can't tell about ${object.name}` };
+  }
   if (object.state === "up") return { state: "ok", message: "" };
   if (object.state === "down") return { state: "down", message: `Not running, says ${name}` };
   return { state: "unknown", message: `${name} can't tell` };
 }
+
+/** What the checks of a source say about a service. */
+export const serviceFindings = (
+  serviceId: string,
+  objects: readonly SourceObject[],
+  now: Date,
+): Finding[] => assignedTo(objects, serviceId).map((object) => stateFinding(object, now));
 
 export interface DeliveredStorage {
   sourceName: string;

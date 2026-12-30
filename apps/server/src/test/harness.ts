@@ -176,6 +176,7 @@ export function createTestApp(
     updater,
     secrets,
     fetch,
+    dns: unexpectedLookup,
     today,
     proxies: proxies && trustedProxies(proxies),
     log,
@@ -184,6 +185,10 @@ export function createTestApp(
   });
   return { app, secrets, client: (options?: ClientOptions) => new TestClient(app, options) };
 }
+
+const unexpectedLookup = async (name: string): Promise<never> => {
+  throw new Error(`Unexpected DNS lookup in test: ${name}`);
+};
 
 const unexpectedFetch: typeof fetch = async (input) => {
   throw new Error(`Unexpected outgoing request in test: ${String(input)}`);

@@ -13,6 +13,7 @@ import { authMiddleware, type SessionEnv } from "./auth/middleware.ts";
 import { sessionRoutes, userAdminRoutes } from "./auth/routes.ts";
 import type { Database } from "./db/client.ts";
 import { users, workspaceMembers, workspaces } from "./db/schema.ts";
+import { type DnsLookup, dnsLookup } from "./domains/resolve.ts";
 import { inventoryRoutes } from "./inventory/routes.ts";
 import { clientIpMiddleware, type TrustedProxies, trustedProxies } from "./lib/client-ip.ts";
 import type { Today } from "./lib/clock.ts";
@@ -41,6 +42,8 @@ export interface AppDeps {
   fetch: typeof fetch;
   /** How integrations reach their sources; tests replace it. */
   connector?: SourceConnector | undefined;
+  /** How domains are looked up; tests replace it. */
+  dns?: DnsLookup | undefined;
   /** Today's date in the container's time zone; tests pin it. */
   today?: Today | undefined;
   /** The current time; tests pin it. */
@@ -73,6 +76,7 @@ export function createApi({
   secrets,
   fetch,
   connector = sourceConnector(fetch),
+  dns = dnsLookup,
   now = () => new Date(),
   proxies = trustedProxies([]),
   singlePerson = SINGLE_PERSON_MODE,
@@ -224,7 +228,7 @@ export function createApi({
       .route("/workspaces", workspaceRoutes({ db, appUrl, singlePerson, mw }))
       .route("/workspaces", probeRoutes({ db, configured: !!probeToken, version, now, mw }))
       // The domain (devices, networks, hardware, discovery): inventory/routes.ts.
-      .route("/workspaces", inventoryRoutes({ db, now, mw, secrets, connector }))
+      .route("/workspaces", inventoryRoutes({ db, now, mw, secrets, connector, dns, fetch }))
   );
 }
 

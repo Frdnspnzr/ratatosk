@@ -9,11 +9,12 @@ export function registerStatusJob(
   jobs: ReturnType<typeof createBackgroundJobs>,
   db: Database,
   log: { error(data: object, message: string): void },
+  succeeded: () => void = () => {},
 ) {
   const refresh = () =>
-    refreshAllStatuses(db, new Date()).catch((error) =>
-      log.error({ error }, "refreshing statuses failed"),
-    );
+    refreshAllStatuses(db, new Date())
+      .then(succeeded)
+      .catch((error) => log.error({ error }, "refreshing statuses failed"));
   return jobs.register(
     "statuses",
     async (boss) => {

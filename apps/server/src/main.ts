@@ -8,9 +8,13 @@ import { loadConfig } from "./config.ts";
 import { createDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
 import { users } from "./db/schema.ts";
+import { registerDomainJob } from "./domains/job.ts";
+import { dnsLookup } from "./domains/resolve.ts";
+import { registerHeartbeatJob } from "./heartbeat/job.ts";
 import { createBackgroundJobs } from "./jobs.ts";
 import { trustedProxies } from "./lib/client-ip.ts";
 import { appOrigin } from "./lib/csrf.ts";
+import { createJobHealth } from "./lib/job-health.ts";
 import { SecretBox } from "./lib/secret-box.ts";
 import { registerStatusJob } from "./monitoring/job.ts";
 import { sourceConnector } from "./sources/connect.ts";
@@ -50,9 +54,13 @@ const auth = createAuth({
 });
 const secrets = new SecretBox(config.APP_SECRET);
 const jobs = createBackgroundJobs(config, log);
-await registerStatusJob(jobs, db, log);
+const health = createJobHealth();
+await registerStatusJob(jobs, db, log, health.watch("statuses", 180));
 const connector = sourceConnector(globalThis.fetch);
-await registerSourceJob(jobs, { db, secrets, connector, now: () => new Date() }, log);
+const now = () => new Date();
+await registerSourceJob(jobs, { db, secrets, connector, now }, log, health.watch("sources", 600));
+await registerDomainJob(jobs, { db, dns: dnsLookup, now }, log, health.watch("domains", 900));
+await registerHeartbeatJob(jobs, { db, fetch: globalThis.fetch, now }, health, log);
 const app = createApp({
   db,
   auth,

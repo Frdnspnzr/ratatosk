@@ -5,6 +5,7 @@ import type {
   connectionPoints,
   connections,
   devices,
+  domains,
   hardware,
   interfaces,
   locations,
@@ -22,6 +23,7 @@ type Table =
   | typeof connectionPoints
   | typeof connections
   | typeof devices
+  | typeof domains
   | typeof hardware
   | typeof interfaces
   | typeof locations

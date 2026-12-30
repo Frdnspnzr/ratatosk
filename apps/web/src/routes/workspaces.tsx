@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.ts";
+import { HeartbeatCard } from "../components/heartbeat.tsx";
 import { ROLE_LABELS } from "../labels.ts";
 import { meQuery, useSinglePerson } from "../session.ts";
 import { ProbesCard } from "./probes.tsx";
@@ -214,6 +215,7 @@ export function WorkspaceSettingsPage() {
         </Card>
       )}
       <ProbesCard workspaceId={workspace.id} canEdit={workspace.role !== "viewer"} />
+      {workspace.role === "owner" && <HeartbeatCard workspaceId={workspace.id} />}
     </Stack>
   );
 }
@@ -245,6 +247,7 @@ function InstallationSettings({ workspaceId }: { workspaceId: string }) {
         )}
       </Card>
       <ProbesCard workspaceId={workspaceId} canEdit />
+      <HeartbeatCard workspaceId={workspaceId} />
     </Stack>
   );
 }

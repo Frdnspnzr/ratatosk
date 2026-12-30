@@ -12,6 +12,7 @@ import {
   IconServer2,
   IconTopologyStar3,
   IconWifi,
+  IconWorldWww,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -45,6 +46,12 @@ function entries(inventory: Inventory) {
       kind: "service" as const,
       name: serviceLabel(inventory, service),
       terms: service.urls,
+    })),
+    ...inventory.domains.map((domain) => ({
+      id: domain.id,
+      kind: "domain" as const,
+      name: domain.name,
+      terms: [...domain.addresses, domain.cname],
     })),
     ...inventory.clusters.map((cluster) => ({
       id: cluster.id,
@@ -88,6 +95,7 @@ const KINDS = {
   wifi: { label: "Wi-Fi", icon: IconWifi },
   point: { label: "Connection point", icon: IconPlug },
   storage: { label: "Storage", icon: IconDatabase },
+  domain: { label: "Domain", icon: IconWorldWww },
 } as const;
 
 export function Search({ workspaceId }: { workspaceId: string }) {
@@ -117,6 +125,8 @@ export function Search({ workspaceId }: { workspaceId: string }) {
         to: "/workspaces/$workspaceId/storage/$storageId",
         params: { workspaceId, storageId: id },
       });
+    } else if (kind === "domain") {
+      navigate({ to: "/workspaces/$workspaceId/domains", params: { workspaceId } });
     } else if (kind === "wifi") {
       navigate({ to: "/workspaces/$workspaceId/wifi", params: { workspaceId } });
     } else if (kind === "point") {

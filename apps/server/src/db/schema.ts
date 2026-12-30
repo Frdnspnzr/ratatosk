@@ -10,6 +10,7 @@ import {
   DEFAULT_STORAGE_WARN_PERCENT,
   DEVICE_FORMS,
   DEVICE_ROLES,
+  type DnsAnswer,
   HARDWARE_CONDITIONS,
   type InterfaceAddress,
   METRICS,
@@ -618,6 +619,52 @@ export const checks = pgTable(
   (t) => [index().on(t.workspaceId)],
 );
 
+/** A DNS name and where it should point (GLOSSARY.md, ADR 0113): exactly one expectation. */
+export const domains = pgTable(
+  "domains",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    // No action: what a domain expects can't be deleted from under it.
+    serviceId: uuid().references(() => services.id),
+    deviceId: uuid().references(() => devices.id),
+    /** Fixed addresses; empty if the expectation is something else. */
+    addresses: text().array().notNull().default(sql`'{}'`),
+    cname: freeText(),
+    /** The resolver to ask; null: a public one. */
+    resolver: text(),
+    notes: freeText(),
+    paused: boolean().notNull().default(false),
+    /** What the last lookup found; it is judged on reading. */
+    found: jsonb().$type<DnsAnswer>(),
+    error: freeText(),
+    lookedUpAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    // The same name may be watched once per resolver (split DNS).
+    uniqueIndex("domains_name").on(t.workspaceId, t.name, sql`coalesce(${t.resolver}, '')`),
+    check(
+      "domains_one_expectation",
+      sql`num_nonnulls(${t.serviceId}, ${t.deviceId}) + (cardinality(${t.addresses}) > 0)::int + (${t.cname} <> '')::int = 1`,
+    ),
+  ],
+);
+
+/** Where a workspace's owner wants to hear that Ratatosk is alive. */
+export const heartbeats = pgTable("heartbeats", {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  url: text().notNull(),
+  lastPingAt: timestamp({ withTimezone: true }),
+  /** Why the last attempt didn't ping; empty after a successful one. */
+  error: freeText(),
+});
+
 /** The status each thing had when it was last computed, to tell changes. */
 export const thingStatuses = pgTable("thing_statuses", {
   thingId: uuid().primaryKey(),
@@ -688,6 +735,8 @@ export const sourceObjects = pgTable(
     deviceId: uuid().references(() => devices.id, { onDelete: "set null" }),
     clusterId: uuid().references(() => clusters.id, { onDelete: "set null" }),
     storageId: uuid().references(() => storages.id, { onDelete: "set null" }),
+    /** Healthchecks checks: the service they are about; several can share one. */
+    serviceId: uuid().references(() => services.id, { onDelete: "set null" }),
     ignored: boolean().notNull().default(false),
     goneAt: timestamp({ withTimezone: true }),
     firstSeenAt: timestamp({ withTimezone: true }).notNull(),

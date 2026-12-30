@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { fakeConnector } from "../sources/fake.ts";
+import { fakeConnector, fakeDns } from "../sources/fake.ts";
 import { createTestApp, createTestDatabase, TEST_SETUP_TOKEN } from "../test/harness.ts";
 import { demoDataset } from "./dataset.ts";
 import { seedDemo } from "./seed.ts";
@@ -25,7 +25,10 @@ describe("seedDemo", { timeout: 30_000 }, () => {
   it("loads the data set through the API", async () => {
     const dataset = demoDataset({ today: TODAY });
     const connector = fakeConnector(dataset.infrastructure);
-    const { client } = createTestApp(database.db, { today: () => TODAY, deps: { connector } });
+    const { client } = createTestApp(database.db, {
+      today: () => TODAY,
+      deps: { connector, dns: fakeDns(dataset.dns) },
+    });
     // Explicit: the test app shares workspaces, whatever mode the app is in.
     expect(
       await seedDemo({
@@ -61,7 +64,7 @@ describe("seedDemo", { timeout: 30_000 }, () => {
     const { client } = createTestApp(database.db, {
       today: () => TODAY,
       singlePerson: true,
-      deps: { connector: fakeConnector(dataset.infrastructure) },
+      deps: { connector: fakeConnector(dataset.infrastructure), dns: fakeDns(dataset.dns) },
     });
     expect(
       await seedDemo({
@@ -108,13 +111,14 @@ describe("seedDemo", { timeout: 30_000 }, () => {
         deviceId: string | null;
         clusterId: string | null;
         storageId: string | null;
+        serviceId: string | null;
       }[];
     };
     expect(
       objects
-        .filter((o) => !o.deviceId && !o.clusterId && !o.storageId)
+        .filter((o) => !o.deviceId && !o.clusterId && !o.storageId && !o.serviceId)
         .map((o) => o.name)
         .sort(),
-    ).toEqual(["dns", "doorbell", "windows-test"]);
+    ).toEqual(["dns", "doorbell", "offsite copy", "windows-test"]);
   });
 });

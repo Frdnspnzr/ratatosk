@@ -4,7 +4,15 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { checks, devices, interfaces, networks, services, storages } from "../db/schema.ts";
+import {
+  checks,
+  devices,
+  domains,
+  interfaces,
+  networks,
+  services,
+  storages,
+} from "../db/schema.ts";
 import { hardwareInput, insertHardware } from "../hardware/input.ts";
 import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
@@ -141,6 +149,17 @@ export function deviceRoutes({
           throw conflict(
             "in_use",
             `${listNames(attached.map((s) => s.name))} attached to it. Delete or move that first.`,
+          );
+        }
+        const expected = await tx
+          .select({ name: domains.name })
+          .from(domains)
+          .where(eq(domains.deviceId, id))
+          .orderBy(domains.name);
+        if (expected.length > 0) {
+          throw conflict(
+            "in_use",
+            `${listNames(expected.map((d) => d.name))} should point at it. Change that first.`,
           );
         }
         await tx.delete(devices).where(eq(devices.id, id));

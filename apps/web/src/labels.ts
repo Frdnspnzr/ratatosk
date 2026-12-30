@@ -54,6 +54,7 @@ export const SOURCE_KIND_LABELS = {
   proxmox: "Proxmox VE",
   adguard: "AdGuard Home",
   hetzner: "Hetzner",
+  healthchecks: "Healthchecks",
 } as const;
 
 export const OBJECT_KIND_LABELS = {
@@ -65,9 +66,18 @@ export const OBJECT_KIND_LABELS = {
   server: "Server",
   volume: "Volume",
   storage_box: "Storage Box",
+  healthcheck: "Check",
 } as const;
 
-export const OBJECT_STATE_LABELS = { up: "Running", down: "Stopped", unknown: "Unknown" } as const;
+const STATE_LABELS = { up: "Running", late: "Late", down: "Stopped", unknown: "Unknown" } as const;
+
+/** A check is up or down; everything else runs or doesn't. */
+export const objectStateLabel = (
+  kind: keyof typeof OBJECT_KIND_LABELS,
+  state: keyof typeof STATE_LABELS,
+) =>
+  (kind === "healthcheck" ? { up: "Up", down: "Down" }[state as "up" | "down"] : null) ??
+  STATE_LABELS[state];
 
 export const METRIC_LABELS = {
   cpu: "CPU",

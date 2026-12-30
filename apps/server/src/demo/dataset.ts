@@ -15,6 +15,7 @@ import type {
   ConnectionPointKind,
   DeviceForm,
   DeviceRole,
+  DnsAnswer,
   FoundHost,
   HardwareCondition,
   NetworkKind,
@@ -149,12 +150,19 @@ export interface DemoPerson {
 }
 
 export interface DemoSource {
-  kind: "proxmox" | "adguard" | "hetzner";
+  kind: "proxmox" | "adguard" | "hetzner" | "healthchecks";
   name: string;
   /** Hetzner has neither: it is one fixed service. */
   url?: string;
   username?: string;
   secret: string;
+}
+
+export interface DemoDomain {
+  name: string;
+  /** The name of a service or device, or fixed values. */
+  expects: { service: string } | { device: string } | { addresses: string[] } | { cname: string };
+  resolver?: string;
 }
 
 export interface DemoDataset {
@@ -173,6 +181,9 @@ export interface DemoDataset {
   /** What the demo's Proxmox VE, AdGuard Home and Hetzner say, and how they are set up. */
   infrastructure: FakeInfrastructure;
   sources: DemoSource[];
+  domains: DemoDomain[];
+  /** What the demo's DNS answers; names not listed don't exist. */
+  dns: Record<string, DnsAnswer>;
   /** Not in single-person mode. */
   second: DemoWorkspace;
 }
@@ -541,6 +552,7 @@ const SOURCES: DemoSource[] = [
     secret: "demo-password",
   },
   { kind: "hetzner", name: "Cloud", secret: "demo-token" },
+  { kind: "healthchecks", name: "Jobs", url: "https://checks.example.org", secret: "demo-key" },
 ];
 
 const guest = (
@@ -572,6 +584,12 @@ const lease = (last: string, host: number, hostname: string, fixed = false) => (
 
 function infrastructure(): FakeInfrastructure {
   return {
+    healthchecks: [
+      // Named like services, so the demo seed assigns them as suggested.
+      { name: "Photos", status: "up" },
+      { name: "Wiki", status: "grace" },
+      { name: "offsite copy", status: "up" },
+    ],
     permissions: ["Sys.Audit", "VM.Audit", "VM.GuestAgent.Audit", "Datastore.Audit"],
     cluster: "lab",
     nodes: [
@@ -629,6 +647,21 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     main: home(today),
     infrastructure: infrastructure(),
     sources: SOURCES,
+    domains: [
+      { name: "photos.example.com", expects: { service: "Photos" }, resolver: "192.0.2.12" },
+      { name: "www.example.org", expects: { service: "Website" } },
+      { name: "nas.example.com", expects: { device: "nas" }, resolver: "192.0.2.12" },
+      { name: "vpn.example.com", expects: { addresses: ["198.51.100.20"] } },
+      { name: "files.example.org", expects: { cname: "www.example.org" } },
+    ],
+    dns: {
+      "photos.example.com": { addresses: ["192.0.2.10"], cnames: [] },
+      "www.example.org": { addresses: ["203.0.113.200"], cnames: [] },
+      "nas.example.com": { addresses: ["192.0.2.5"], cnames: [] },
+      // Left behind after a change of address.
+      "vpn.example.com": { addresses: ["198.51.100.99"], cnames: [] },
+      "files.example.org": { addresses: ["203.0.113.200"], cnames: ["www.example.org"] },
+    },
     second: {
       name: "Club",
       locations: [],

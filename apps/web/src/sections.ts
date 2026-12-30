@@ -89,10 +89,6 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         path: "domains",
         label: "Domains",
         icon: IconWorldWww,
-        planned: {
-          text: "DNS names and whether they still point where they should, for example to the host a service runs on.",
-          milestone: "0.7",
-        },
       },
     ],
   },

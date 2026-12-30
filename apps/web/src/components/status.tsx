@@ -47,6 +47,7 @@ export function ThingStatusLine({ id }: { id: string }) {
       ...(inventory?.devices ?? []),
       ...(inventory?.clusters ?? []),
       ...(inventory?.storages ?? []),
+      ...(inventory?.domains ?? []),
     ].map((thing) => [thing.id, thing.name] as const),
     ...(inventory
       ? inventory.services.map((s) => [s.id, serviceLabel(inventory, s)] as const)
@@ -70,7 +71,7 @@ export function PauseButton({
   kind,
   thing,
 }: {
-  kind: "device" | "cluster" | "service" | "storage";
+  kind: "device" | "cluster" | "service" | "storage" | "domain";
   thing: { id: string; name: string; paused: boolean };
 }) {
   const workspaceId = useWorkspaceId();

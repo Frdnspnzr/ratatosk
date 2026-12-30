@@ -31,9 +31,10 @@ import { createAuth } from "../auth/auth.ts";
 import { type Database, drizzleOptions } from "../db/client.ts";
 import { runMigrations } from "../db/migrate.ts";
 import { sources, users } from "../db/schema.ts";
+import { lookupAll } from "../domains/lookup.ts";
 import { localToday } from "../lib/clock.ts";
 import { SecretBox } from "../lib/secret-box.ts";
-import { fakeConnector } from "../sources/fake.ts";
+import { fakeConnector, fakeDns } from "../sources/fake.ts";
 import { syncSource } from "../sources/sync.ts";
 import { DEMO_LOGIN, demoAnswer, demoDataset } from "./dataset.ts";
 import { InProcessClient, seedDemo } from "./seed.ts";
@@ -239,6 +240,7 @@ async function prepareDatabase(config: DemoConfig, appUrl: string): Promise<stri
       version: "demo",
       secrets: new SecretBox(config.secret),
       connector: fakeConnector(demoDataset({ today }).infrastructure),
+      dns: fakeDns(demoDataset({ today }).dns),
       fetch: async () => {
         throw new Error("the demo seed makes no outgoing requests");
       },
@@ -331,17 +333,20 @@ function simulateProbe(serverUrl: string, token: string) {
   setInterval(report, PROBE_REPORT_SECONDS * 1000);
 }
 
-/** Reads the made-up sources once a minute: there is nothing real to ask. */
+/** Reads the made-up sources and DNS once a minute: there is nothing real to ask. */
 function simulateSources(databaseUrl: string, secret: string) {
   const client = postgres(databaseUrl, { max: 2, onnotice: () => {} });
   const db = drizzle(client, drizzleOptions) as unknown as Database;
-  const connector = fakeConnector(demoDataset({ today: localToday() }).infrastructure);
+  const { infrastructure, dns } = demoDataset({ today: localToday() });
+  const connector = fakeConnector(infrastructure);
+  const lookups = { db, dns: fakeDns(dns), now: () => new Date() };
   const secrets = new SecretBox(secret);
   const read = async () => {
     try {
       for (const { id } of await db.select({ id: sources.id }).from(sources)) {
         await syncSource({ db, connector, secrets, now: () => new Date() }, id);
       }
+      await lookupAll(lookups, () => {});
     } catch {
       // The database stops with the demo.
     }

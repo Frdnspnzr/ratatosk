@@ -9,9 +9,9 @@
 | [platform.md](platform.md)                           | Users, workspaces, roles, single-person mode                            |
 | [domain/inventory.md](domain/inventory.md)           | Locations, devices, networks, hardware, discovery and their rules       |
 | [domain/network.md](domain/network.md)               | Connections, Wi-Fi, the way to the internet and the map                 |
-| [domain/monitoring.md](domain/monitoring.md)         | Clusters, services, checks and status                                   |
+| [domain/monitoring.md](domain/monitoring.md)         | Clusters, services, checks, status, domains and the heartbeat           |
 | [domain/storage.md](domain/storage.md)               | Storage, who uses it and when it counts as full                         |
-| [domain/integrations.md](domain/integrations.md)     | Sources, objects, metrics, Proxmox VE, AdGuard Home and Hetzner         |
+| [domain/integrations.md](domain/integrations.md)     | Sources, metrics, Proxmox VE, AdGuard Home, Hetzner and Healthchecks    |
 | [operations/deployment.md](operations/deployment.md) | Running Ratatosk with Docker                                            |
 | [operations/releasing.md](operations/releasing.md)   | Cutting releases, release notes, update channels                        |
 | [development.md](development.md)                     | Local setup, commands, workflow, conventions                            |

@@ -22,6 +22,7 @@ import {
   interfaces,
   metricSettings,
   networks,
+  services,
   sourceObjects,
   sources,
   storages,
@@ -79,7 +80,9 @@ const named = settings.extend({ name: z.string().trim().min(1).max(100) });
 
 type Input = z.output<typeof settings>;
 
-const hasAddress = (input: Input) => input.kind === "hetzner" || !!(input.url && input.username);
+/** Healthchecks knows its users by the API key alone. */
+const hasAddress = (input: Input) =>
+  input.kind === "hetzner" || !!(input.url && (input.username || input.kind === "healthchecks"));
 const ADDRESS_MISSING = { message: "needs an address and a user", path: ["url"] };
 const sourceInput = named.refine(hasAddress, ADDRESS_MISSING);
 const testInput = settings
@@ -90,7 +93,11 @@ const testInput = settings
 const complete = <T extends Input>(input: T) =>
   input.kind === "hetzner"
     ? { ...input, url: HETZNER_CLOUD_URL, username: "", fingerprint: null }
-    : { ...input, url: input.url as string };
+    : {
+        ...input,
+        url: input.url as string,
+        username: input.kind === "healthchecks" ? "" : input.username,
+      };
 type Settings = ReturnType<typeof complete<Input>>;
 
 const objectIds = z.array(z.uuid()).min(1).max(2000);
@@ -248,13 +255,15 @@ export function sourceRoutes({
     .get("/:workspaceId/source-objects", requireWorkspaceRole("viewer"), async (c) => {
       const workspaceId = c.get("workspace").id;
       const at = now();
-      const [objects, deviceRows, interfaceRows, clusterRows, storageRows] = await Promise.all([
-        loadObjects(db as unknown as Tx, workspaceId),
-        db.select().from(devices).where(eq(devices.workspaceId, workspaceId)),
-        db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
-        db.select().from(clusters).where(eq(clusters.workspaceId, workspaceId)),
-        db.select().from(storages).where(eq(storages.workspaceId, workspaceId)),
-      ]);
+      const [objects, deviceRows, interfaceRows, clusterRows, storageRows, serviceRows] =
+        await Promise.all([
+          loadObjects(db as unknown as Tx, workspaceId),
+          db.select().from(devices).where(eq(devices.workspaceId, workspaceId)),
+          db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
+          db.select().from(clusters).where(eq(clusters.workspaceId, workspaceId)),
+          db.select().from(storages).where(eq(storages.workspaceId, workspaceId)),
+          db.select().from(services).where(eq(services.workspaceId, workspaceId)),
+        ]);
       const candidates = deviceRows.map((device) => ({
         id: device.id,
         name: device.name,
@@ -263,6 +272,7 @@ export function sourceRoutes({
       const byName = ({ id, name }: { id: string; name: string }) => ({ id, name, macs: [] });
       const clusterCandidates = clusterRows.map(byName);
       const storageCandidates = storageRows.map(byName);
+      const serviceCandidates = serviceRows.map(byName);
       const listed = [...objects].sort(
         (a, b) =>
           a.source.name.localeCompare(b.source.name) ||
@@ -286,14 +296,17 @@ export function sourceRoutes({
           const match = { name: object.name, macs };
           const pool = isStorage(object.kind) ? storageCandidates : candidates;
           const suggestion =
-            owner || object.clusterId || object.storageId
+            owner || object.clusterId || object.storageId || object.serviceId
               ? null
-              : object.kind === "cluster"
-                ? suggestMatch(match, clusterCandidates)
-                : suggestMatch(
-                    match,
-                    pool.filter((d) => !taken.has(d.id)),
-                  );
+              : object.kind === "healthcheck"
+                ? // A service can have several checks.
+                  suggestMatch(match, serviceCandidates)
+                : object.kind === "cluster"
+                  ? suggestMatch(match, clusterCandidates)
+                  : suggestMatch(
+                      match,
+                      pool.filter((d) => !taken.has(d.id)),
+                    );
           return {
             id: object.id,
             sourceId: object.sourceId,
@@ -312,6 +325,7 @@ export function sourceRoutes({
             deviceId: owner,
             clusterId: object.clusterId,
             storageId: object.storageId,
+            serviceId: object.serviceId,
             suggestion,
           };
         }),
@@ -531,6 +545,9 @@ async function createFrom(
   locationId: string | null,
 ) {
   const { workspaceId, kind } = object;
+  if (kind === "healthcheck") {
+    throw conflict("not_creatable", "A check is assigned to a service that exists.");
+  }
   if (object.deviceId || object.clusterId || object.storageId) {
     throw conflict("already_known", `${object.name} is assigned already.`);
   }
@@ -682,10 +699,17 @@ async function assign(
     deviceId?: string | null;
     clusterId?: string | null;
     storageId?: string | null;
+    serviceId?: string | null;
   }) => tx.update(sourceObjects).set(values).where(eq(sourceObjects.id, object.id));
   if (kind === "cluster") {
     if (targetId) await findInWorkspace(tx, clusters, workspaceId, targetId, "Cluster");
     await set({ clusterId: targetId });
+    return;
+  }
+  if (kind === "healthcheck") {
+    if (targetId) await findInWorkspace(tx, services, workspaceId, targetId, "Service");
+    await set({ serviceId: targetId });
+    await tx.update(sourceObjects).set({ ignored: false }).where(eq(sourceObjects.id, object.id));
     return;
   }
   if (isStorage(kind)) {

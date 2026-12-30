@@ -32,20 +32,20 @@ gateway and NAS in a single box.
 They don't all have to exist on day one, but no decision may make them impossible. Status is
 updated as work lands.
 
-| ID  | Requirement                                                                                                                                   | Status        |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| R1  | Runs in Docker on any Linux host, including an LXC. Updates from the UI, backup first, only images built by this repository's CI.             | Done          |
-| R2  | Data belongs to a workspace, so a hosted version for many customers stays possible ([ADR 0027](adr/0027-workspace-as-isolation-boundary.md)). | Done          |
-| R3  | Hardware inventory: purchase date, price, warranty and more for anything bought, cables included.                                             | Done          |
-| R4  | Devices, physical, virtual or hosted, each with any number of roles, interfaces, MAC and IP addresses.                                        | Done          |
-| R5  | Logical networks: LAN and Wi-Fi sharing one address space, provider networks, VPN overlays, the internet.                                     | Done          |
-| R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Done          |
-| R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Done          |
-| R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Done          |
-| R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Done          |
-| R10 | Physical connections, cable or wireless, without ports; the way from a device to the internet.                                                | Done          |
-| R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Done          |
-| R12 | Domains are monitored against where they should point, including "wherever this service runs".                                                | Planned (0.7) |
+| ID  | Requirement                                                                                                                                   | Status |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| R1  | Runs in Docker on any Linux host, including an LXC. Updates from the UI, backup first, only images built by this repository's CI.             | Done   |
+| R2  | Data belongs to a workspace, so a hosted version for many customers stays possible ([ADR 0027](adr/0027-workspace-as-isolation-boundary.md)). | Done   |
+| R3  | Hardware inventory: purchase date, price, warranty and more for anything bought, cables included.                                             | Done   |
+| R4  | Devices, physical, virtual or hosted, each with any number of roles, interfaces, MAC and IP addresses.                                        | Done   |
+| R5  | Logical networks: LAN and Wi-Fi sharing one address space, provider networks, VPN overlays, the internet.                                     | Done   |
+| R6  | Discovery of the network Ratatosk runs in, on demand, with quick creation of what was found.                                                  | Done   |
+| R7  | Services on hosts or inside other services; clusters whose virtual hosts run on any node.                                                     | Done   |
+| R8  | Monitoring with a dashboard that shows at a glance what is broken and what it affects.                                                        | Done   |
+| R9  | Integrations deliver objects, metrics, checks and addresses that are assigned to anything they fit; more can be added later.                  | Done   |
+| R10 | Physical connections, cable or wireless, without ports; the way from a device to the internet.                                                | Done   |
+| R11 | Storage is a first-class thing, from a USB disk to a bucket, with usage and warnings.                                                         | Done   |
+| R12 | Domains are monitored against where they should point, including "wherever this service runs".                                                | Done   |
 
 Integrations planned from the start, all read-only: Proxmox VE, AdGuard Home, Hetzner, Healthchecks.
 

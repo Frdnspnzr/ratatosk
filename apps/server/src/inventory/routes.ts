@@ -2,7 +2,7 @@
  * The inventory of a workspace: one read with everything (a home's infrastructure is small, and
  * pages, filters, warnings and the search work from it) and the changes of each area.
  */
-import { type CheckState, currentState } from "@ratatosk/core";
+import { type CheckState, currentState, judgeDomain } from "@ratatosk/core";
 import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
@@ -16,6 +16,7 @@ import {
   connectionPoints,
   connections,
   devices,
+  domains,
   hardware,
   interfaces,
   locations,
@@ -28,7 +29,11 @@ import {
 } from "../db/schema.ts";
 import { deviceRoutes } from "../devices/routes.ts";
 import { discoveryRoutes } from "../discovery/routes.ts";
+import { expectedTarget } from "../domains/expect.ts";
+import type { DnsLookup } from "../domains/resolve.ts";
+import { domainRoutes } from "../domains/routes.ts";
 import { hardwareRoutes } from "../hardware/routes.ts";
+import { heartbeatRoutes } from "../heartbeat/routes.ts";
 import type { SecretBox } from "../lib/secret-box.ts";
 import { locationRoutes } from "../locations/routes.ts";
 import { monitoringRoutes } from "../monitoring/routes.ts";
@@ -45,6 +50,7 @@ import {
   isCurrent,
   loadObjects,
   loadSettings,
+  serviceFindings,
   shownAddresses,
   storageFindings,
 } from "../sources/objects.ts";
@@ -59,11 +65,15 @@ export function inventoryRoutes({
   mw,
   secrets,
   connector,
+  dns,
+  fetch: outgoing,
 }: {
   db: Database;
   now: () => Date;
   secrets: SecretBox;
   connector: SourceConnector;
+  dns: DnsLookup;
+  fetch: typeof fetch;
   mw: ReturnType<typeof authMiddleware>;
 }) {
   return new Hono<SessionEnv>()
@@ -88,6 +98,7 @@ export function inventoryRoutes({
         accessPointRows,
         storageRows,
         useRows,
+        domainRows,
       ] = await Promise.all([
         db
           .select({ id: locations.id, name: locations.name })
@@ -222,7 +233,19 @@ export function inventoryRoutes({
           .where(eq(storages.workspaceId, id))
           .orderBy(asc(storages.name), asc(storages.id)),
         db.select().from(serviceStorages).where(eq(serviceStorages.workspaceId, id)),
+        db
+          .select()
+          .from(domains)
+          .where(eq(domains.workspaceId, id))
+          .orderBy(asc(domains.name), asc(domains.id)),
       ]);
+      const documented = {
+        devices: deviceRows,
+        services: serviceRows,
+        interfaces: interfaceRows,
+        networks: networkRows,
+        objects,
+      };
       const sourcesOf = (thingId: string) =>
         assignedTo(objects, thingId).map((object) => ({
           objectId: object.id,
@@ -296,7 +319,17 @@ export function inventoryRoutes({
             .map((entry) => entry.deviceId),
         })),
         clusters: clusterRows,
-        services: serviceRows,
+        services: serviceRows.map((service) => ({
+          ...service,
+          sources: sourcesOf(service.id),
+          problems: serviceFindings(service.id, objects, at)
+            .filter((finding) => finding.state !== "ok")
+            .map((finding) => finding.message),
+        })),
+        domains: domainRows.map(({ workspaceId: _, createdAt: __, updatedAt: ___, ...domain }) => {
+          const expected = expectedTarget(domain, documented);
+          return { ...domain, expected, ...judgeDomain(expected, domain, at) };
+        }),
         checks: checkRows.map((check) => ({
           id: check.id,
           deviceId: check.deviceId,
@@ -323,5 +356,7 @@ export function inventoryRoutes({
     .route("/", monitoringRoutes({ db, now, mw }))
     .route("/", connectionRoutes({ db, mw }))
     .route("/", wifiRoutes({ db, mw }))
-    .route("/", sourceRoutes({ db, now, mw, secrets, connector }));
+    .route("/", sourceRoutes({ db, now, mw, secrets, connector }))
+    .route("/", domainRoutes({ db, now, mw, dns }))
+    .route("/", heartbeatRoutes({ db, now, mw, fetch: outgoing }));
 }

@@ -20,12 +20,20 @@ import { STATUS_LABELS } from "../labels.ts";
 type Status = keyof typeof STATUS_LABELS;
 interface Thing {
   id: string;
-  kind: "device" | "cluster" | "service" | "storage";
+  kind: "device" | "cluster" | "service" | "storage" | "domain";
   name: string;
   layer: string;
 }
 
-const LAYERS = ["Internet", "Network", "Hosts", "Virtual machines", "Storage", "Services"] as const;
+const LAYERS = [
+  "Internet",
+  "Network",
+  "Hosts",
+  "Virtual machines",
+  "Storage",
+  "Services",
+  "Domains",
+] as const;
 
 function thingsOf(inventory: Inventory): Thing[] {
   const layerOf = (device: Inventory["devices"][number]) => {
@@ -59,6 +67,12 @@ function thingsOf(inventory: Inventory): Thing[] {
       name: serviceLabel(inventory, s),
       layer: "Services",
     })),
+    ...inventory.domains.map((d) => ({
+      id: d.id,
+      kind: "domain" as const,
+      name: d.name,
+      layer: "Domains",
+    })),
   ];
 }
 
@@ -84,6 +98,10 @@ function connectedTo(inventory: Inventory, id: string): ReadonlySet<string> {
     add(s.id, s.deviceId);
     add(s.id, s.clusterId);
     for (const serviceId of s.serviceIds) add(serviceId, s.id);
+  }
+  for (const d of inventory.domains) {
+    add(d.id, d.serviceId);
+    add(d.id, d.deviceId);
   }
   return new Set([
     id,
@@ -116,6 +134,8 @@ function ThingLink({ thing }: { thing: Thing }) {
             params={{ workspaceId, serviceId: thing.id }}
             {...props}
           />
+        ) : thing.kind === "domain" ? (
+          <Link to="/workspaces/$workspaceId/domains" params={{ workspaceId }} {...props} />
         ) : (
           <Link to="/workspaces/$workspaceId/clusters" params={{ workspaceId }} {...props} />
         )
@@ -245,6 +265,8 @@ function Attention({
         .map((c) => c.message),
       ...(inventory.devices.find((d) => d.id === id)?.problems ?? []),
       ...(inventory.storages.find((s) => s.id === id)?.problems ?? []),
+      ...(inventory.services.find((s) => s.id === id)?.problems ?? []),
+      ...inventory.domains.flatMap((d) => (d.id === id && d.message ? d.message : [])),
     ].join(" · ");
 
   return (
