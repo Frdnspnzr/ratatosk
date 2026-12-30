@@ -7,6 +7,7 @@ import {
   type Inventory,
   type Service,
   send,
+  serviceLabel,
   servicesIn,
   useChange,
   useStatus,
@@ -79,7 +80,9 @@ export function ServiceModal({
   const [managedById, setManagedBy] = useState(service?.managedById ?? null);
   const [urls, setUrls] = useState(service?.urls.join("\n") ?? "");
   const [notes, setNotes] = useState(service?.notes ?? "");
-  const others = inventory.services.filter((s) => s.id !== service?.id);
+  const others = inventory.services
+    .filter((s) => s.id !== service?.id)
+    .map((s) => ({ id: s.id, label: serviceLabel(inventory, s) }));
 
   const save = useChange(async () => {
     const json = {
@@ -123,7 +126,7 @@ export function ServiceModal({
               .filter((d) => d.roles.includes("server"))
               .map((d) => ({ value: `d:${d.id}`, label: d.name })),
           },
-          { group: "Services", items: others.map((s) => ({ value: `s:${s.id}`, label: s.name })) },
+          { group: "Services", items: others.map((s) => ({ value: `s:${s.id}`, label: s.label })) },
         ]}
         value={place}
         onChange={setPlace}
@@ -132,7 +135,7 @@ export function ServiceModal({
         label="Managed by"
         description="For information only"
         clearable
-        data={others.map((s) => ({ value: s.id, label: s.name }))}
+        data={others.map((s) => ({ value: s.id, label: s.label }))}
         value={managedById}
         onChange={setManagedBy}
       />

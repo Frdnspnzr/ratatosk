@@ -13,7 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { hardwareName, type Inventory, inventoryQuery } from "./inventory.ts";
+import { hardwareName, type Inventory, inventoryQuery, serviceLabel } from "./inventory.ts";
 
 const LIMIT = 12;
 
@@ -40,7 +40,7 @@ function entries(inventory: Inventory) {
     ...inventory.services.map((service) => ({
       id: service.id,
       kind: "service" as const,
-      name: service.name,
+      name: serviceLabel(inventory, service),
       terms: service.urls,
     })),
     ...inventory.clusters.map((cluster) => ({

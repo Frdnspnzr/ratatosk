@@ -67,6 +67,20 @@ export function useStatus() {
 export const servicesIn = (inventory: Inventory, id: string) =>
   inventory.services.filter((s) => s.hostId === id || s.parentId === id);
 
+/**
+ * A service together with the server it runs on, however deeply nested: the same software often runs
+ * on several servers, so its name alone doesn't say which one is meant.
+ */
+export function serviceLabel(inventory: Inventory, service: Service): string {
+  let root: Service | undefined = service;
+  while (root?.parentId) {
+    const { parentId }: Service = root;
+    root = inventory.services.find((s) => s.id === parentId);
+  }
+  const host = inventory.devices.find((d) => d.id === root?.hostId);
+  return host ? `${service.name} (${host.name})` : service.name;
+}
+
 /** Whether the signed-in user may change things here (the API enforces it as well). */
 export function useCanEdit(): boolean {
   const workspaceId = useWorkspaceId();
