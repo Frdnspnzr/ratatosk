@@ -12,6 +12,7 @@ import {
   type Inventory,
   type Service,
   send,
+  serviceLabel,
   servicesIn,
   useCanEdit,
   useChange,
@@ -114,7 +115,7 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
             <Button size="xs" variant="light" onClick={() => setDialog("edit")}>
               Edit
             </Button>
-            <DeleteButton what={service.name} deletion={deletion} />
+            <DeleteButton what={serviceLabel(inventory, service)} deletion={deletion} />
           </>
         )}
       </PageHeader>
@@ -125,7 +126,7 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
             <Text size="sm" c="dimmed">
               Runs in
             </Text>
-            {parent && <ServiceLink service={parent} />}
+            {parent && <ServiceLink service={parent} text={serviceLabel(inventory, parent)} />}
             {service.hostId && <DeviceLink id={service.hostId} inventory={inventory} />}
           </Group>
           {manager && (
@@ -133,7 +134,7 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
               <Text size="sm" c="dimmed">
                 Managed by
               </Text>
-              <ServiceLink service={manager} />
+              <ServiceLink service={manager} text={serviceLabel(inventory, manager)} />
             </Group>
           )}
           {service.urls.map((url) => (
