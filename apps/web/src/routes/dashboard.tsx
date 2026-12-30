@@ -8,7 +8,13 @@ import classes from "../components/status.module.css";
 import { StatusMark } from "../components/status.tsx";
 import { Empty, ErrorAlert, PageHeader, WithInventory } from "../components/ui.tsx";
 import { formatDateTime, formatRelative } from "../format.ts";
-import { type Inventory, type StatusReport, useStatus, useWorkspaceId } from "../inventory.ts";
+import {
+  type Inventory,
+  type StatusReport,
+  serviceLabel,
+  useStatus,
+  useWorkspaceId,
+} from "../inventory.ts";
 import { STATUS_LABELS } from "../labels.ts";
 
 type Status = keyof typeof STATUS_LABELS;
@@ -44,7 +50,7 @@ function thingsOf(inventory: Inventory): Thing[] {
     ...inventory.services.map((s) => ({
       id: s.id,
       kind: "service" as const,
-      name: s.name,
+      name: serviceLabel(inventory, s),
       layer: "Services",
     })),
   ];

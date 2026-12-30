@@ -4,6 +4,7 @@ import { api } from "../api.ts";
 import {
   inventoryQuery,
   send,
+  serviceLabel,
   useCanEdit,
   useChange,
   useStatus,
@@ -41,13 +42,14 @@ export function ThingStatusLine({ id }: { id: string }) {
   const inventory = useQuery(inventoryQuery(useWorkspaceId())).data;
   const entry = report.data?.things[id];
   if (!entry?.status) return null;
-  const names = new Map(
-    [
-      ...(inventory?.devices ?? []),
-      ...(inventory?.clusters ?? []),
-      ...(inventory?.services ?? []),
-    ].map((thing) => [thing.id, thing.name]),
-  );
+  const names = new Map([
+    ...[...(inventory?.devices ?? []), ...(inventory?.clusters ?? [])].map(
+      (thing) => [thing.id, thing.name] as const,
+    ),
+    ...(inventory
+      ? inventory.services.map((s) => [s.id, serviceLabel(inventory, s)] as const)
+      : []),
+  ]);
   const causes = entry.causes.flatMap((cause) => names.get(cause) ?? []);
   return (
     <Group gap="xs">

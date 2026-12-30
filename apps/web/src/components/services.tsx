@@ -16,7 +16,8 @@ import {
 import { StatusMark } from "./status.tsx";
 import { FormModal } from "./ui.tsx";
 
-export function ServiceLink({ service }: { service: Service }) {
+/** `text` is for places where nothing around the link says which server is meant. */
+export function ServiceLink({ service, text }: { service: Service; text?: string }) {
   const workspaceId = useWorkspaceId();
   const status = useStatus().data?.things[service.id]?.status;
   return (
@@ -32,7 +33,7 @@ export function ServiceLink({ service }: { service: Service }) {
           />
         )}
       >
-        {service.name}
+        {text ?? service.name}
       </Anchor>
     </Group>
   );
@@ -103,7 +104,7 @@ export function ServiceModal({
 
   return (
     <FormModal
-      title={service ? `Edit ${service.name}` : "Add a service"}
+      title={service ? `Edit ${serviceLabel(inventory, service)}` : "Add a service"}
       onClose={onClose}
       onSubmit={() => save.mutate(undefined)}
       saving={save}
