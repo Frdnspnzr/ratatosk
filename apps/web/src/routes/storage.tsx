@@ -1,4 +1,4 @@
-/** Storage: everything that holds data, by location, and a page per storage (RTK-23). */
+/** Storage: everything that holds data, by location, and a page per storage (RAT-23). */
 import { Anchor, Button, Card, Group, Stack, Table, Text, Title } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";

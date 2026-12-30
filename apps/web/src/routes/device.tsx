@@ -1,4 +1,4 @@
-/** A device's page: its interfaces and one section per role (RTK-5, RTK-6). */
+/** A device's page: its interfaces and one section per role (RAT-5, RAT-6). */
 import { Anchor, Button, Card, Group, Stack, Text, Title } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";

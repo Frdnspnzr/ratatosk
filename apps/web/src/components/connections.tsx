@@ -1,4 +1,4 @@
-/** Connections and connection points: their dialogs and how they are written (RTK-19). */
+/** Connections and connection points: their dialogs and how they are written (RAT-19). */
 import {
   Anchor,
   Button,

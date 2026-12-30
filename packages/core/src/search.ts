@@ -1,4 +1,4 @@
-/** Search over everything that has a page (RTK-9). */
+/** Search over everything that has a page (RAT-9). */
 
 export interface SearchEntry {
   /** Shown and searched first. */

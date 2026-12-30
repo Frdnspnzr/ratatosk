@@ -1,4 +1,4 @@
-/** Hardware inventory (RTK-7): `/api/workspaces/:workspaceId/hardware`. */
+/** Hardware inventory (RAT-7): `/api/workspaces/:workspaceId/hardware`. */
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";

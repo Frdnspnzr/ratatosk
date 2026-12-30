@@ -1,4 +1,4 @@
-/** Sources, their objects and metrics (RTK-15, RTK-16): `/api/workspaces/:workspaceId/sources`. */
+/** Sources, their objects and metrics (RAT-15, RAT-16): `/api/workspaces/:workspaceId/sources`. */
 import {
   compareAddresses,
   curve,

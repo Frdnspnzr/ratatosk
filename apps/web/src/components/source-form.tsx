@@ -1,4 +1,4 @@
-/** Setting up a source: tested before it is saved, the credential never comes back (RTK-16). */
+/** Setting up a source: tested before it is saved, the credential never comes back (RAT-16). */
 import {
   Alert,
   Button,

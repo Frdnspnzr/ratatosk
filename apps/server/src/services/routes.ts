@@ -1,4 +1,4 @@
-/** Services (RTK-11): `/api/workspaces/:workspaceId/services`. */
+/** Services (RAT-11): `/api/workspaces/:workspaceId/services`. */
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";

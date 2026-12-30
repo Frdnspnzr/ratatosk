@@ -1,4 +1,4 @@
-/** Scan the network and turn what was found into devices (RTK-8). */
+/** Scan the network and turn what was found into devices (RAT-8). */
 
 import {
   Alert,

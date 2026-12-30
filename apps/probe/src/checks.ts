@@ -1,4 +1,4 @@
-/** Ping, TCP and HTTP(S) (RTK-12). They only ever read; the machine's parts are injected. */
+/** Ping, TCP and HTTP(S) (RAT-12). They only ever read; the machine's parts are injected. */
 import type { CheckOutcome, ProbeCheckConfig } from "@ratatosk/core";
 
 export interface Answer {

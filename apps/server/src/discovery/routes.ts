@@ -1,4 +1,4 @@
-/** Discovery (RTK-8): `/api/workspaces/:workspaceId/discovery`. */
+/** Discovery (RAT-8): `/api/workspaces/:workspaceId/discovery`. */
 import {
   ADDRESS_METHODS,
   type AddressMethod,

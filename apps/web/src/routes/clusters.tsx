@@ -1,4 +1,4 @@
-/** Clusters with their nodes and what runs on them (RTK-10). */
+/** Clusters with their nodes and what runs on them (RAT-10). */
 import {
   Anchor,
   Button,

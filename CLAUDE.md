@@ -11,7 +11,6 @@ and `docs/architecture.md`.
 - `pnpm demo`: complete instance with demo data per worktree, no Docker (`--reset` reseeds);
   for UI work and screenshots see `docs/agents/ui-review.md`
 - `pnpm dev`: server :3000 + web :5173 (needs a PostgreSQL, `pnpm db:up` with Docker, and `.env`)
-- `pnpm backlog`: planned work, open items first
 - `pnpm --filter @ratatosk/server db:generate --name <name>` after editing `apps/server/src/db/schema.ts`
 
 pnpm comes via Corepack (`corepack pnpm …` if the global pnpm is a different version).
@@ -24,8 +23,9 @@ Details: `docs/development.md#workflow`.
 - **Exception: these wait for the owner's review**, even when green: sign-in and sessions
   (`apps/server/src/auth`), the updater (`apps/updater`), image signing and the CI jobs that publish,
   the Docker socket or privileges in `compose.yaml`, and how stored credentials are encrypted or used.
-- Planned work is one file per item in `docs/backlog/` (`RTK-12`). Update its status in the pull
-  request that does the work; the title ends with the identifier (`… (RTK-12)`).
+- Planned work is in Leeroy (MCP server `leeroy`), area Ratatosk (`RAT-12`). Set an item to
+  `In Progress` when you start and to `Done` (issues: `Resolved`) once the pull request is merged;
+  the title of the pull request ends with the identifier (`… (RAT-12)`).
 - Features need no separate refinement. Ask when something is really unclear.
 - Work with parallel agents only when asked to.
 

@@ -41,9 +41,10 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0103](0103-integrations.md)                       | Integrations are the backbone of everything automatic      | Accepted |
 | [0104](0104-status-model.md)                       | Status: own checks first, then causes and what they affect | Accepted |
 | [0105](0105-probe.md)                              | A probe in the host's network, connecting to the app       | Accepted |
-| [0106](0106-backlog-in-the-repository.md)          | The backlog lives in the repository, for now               | Accepted |
+| [0106](0106-backlog-in-the-repository.md)          | The backlog lives in the repository, for now               | See 0112 |
 | [0107](0107-scanning-by-arp-without-privileges.md) | Scanning by ARP, without privileges                        | Accepted |
 | [0108](0108-checks-run-by-the-probe.md)            | Checks are run by the probe                                | Accepted |
 | [0109](0109-sources.md)                            | The app reads sources; delivered values are computed       | Accepted |
 | [0110](0110-connections-without-ports.md)          | Connections without ports; the way is computed             | Accepted |
 | [0111](0111-storage-and-hetzner.md)                | A full storage only warns; Hetzner is one fixed address    | Accepted |
+| [0112](0112-backlog-in-leeroy.md)                  | The backlog lives in Leeroy                                | Accepted |

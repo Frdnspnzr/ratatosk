@@ -95,23 +95,32 @@ account belong to one repository each; an organization can share one runner betw
 
 ## Workflow
 
-**Backlog.** Planned work is one file per item in [`docs/backlog/`](backlog/README.md), numbered
-`RTK-1`, `RTK-2`, …; `pnpm backlog` prints the list. It moves to Leeroy, the owner's task management
-app, once that is ready for it ([ADR 0106](adr/0106-backlog-in-the-repository.md)). An item is not
-required: what can be done right away may exist as a pull request alone. Small things found on the
-way get their own item or pull request instead of growing the current change.
+**Planning.** Planned work is in Leeroy, the owner's task management app, in the area Ratatosk
+with the key `RAT` ([ADR 0112](adr/0112-backlog-in-leeroy.md)); agents reach it through the MCP
+server `leeroy`. An item is not required: what can be done right away may exist as a pull request
+alone. Small things found on the way get their own item or pull request instead of growing the
+current change.
+
+- Types: Task (features carry the label `Feature`), Issue (something doesn't work as intended),
+  Epic.
+- Milestones are versions, each one installable and usable; `later` holds what is not planned for a
+  version yet.
+- What has to be finished first is a _blocked by_ relation.
+- The description says what is missing and why, then the acceptance criteria. Findings go under
+  `## Notes`.
 
 **From change to merge.**
 
-1. Branch off `main`, named after the item if there is one (`feat/rtk-12-device-list`).
+1. Branch off `main`, named after the item if there is one (`feat/rat-12-device-list`).
 2. Implement it with tests and docs ([Conventions](#conventions)); run `pnpm test`,
-   `pnpm typecheck` and `pnpm check`. Set the item's status in the same branch, so it is right once
-   the pull request is merged.
+   `pnpm typecheck` and `pnpm check`. Set the item to `In Progress` when you start.
 3. Open a pull request with a user-facing title ending with the identifier
-   (`Show devices in one list (RTK-12)`); it becomes a line in the release notes. The description
-   says what changed and why. Label: Feature → `type: feature`, Issue → `type: bug`, Task →
-   `type: chore`, `type: documentation` or `type: security`, or `skip-changelog`.
+   (`Show devices in one list (RAT-12)`); it becomes a line in the release notes. The description
+   says what changed and why. Label: a Task with the label `Feature` → `type: feature`, an Issue →
+   `type: bug`, any other Task → `type: chore`, `type: documentation` or `type: security`, or
+   `skip-changelog`.
 4. Merge when CI is green (`gh pr checks`; right after opening, wait until the checks are listed).
+   Then set the item to `Done` (issues: `Resolved`).
 
 **Merging.** Whoever wrote the pull request, agents included, merges it once CI is green, except for
 changes to these, which wait for the owner's review:

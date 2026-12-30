@@ -1,4 +1,4 @@
-/** Cables, wireless links and connection points (RTK-19). */
+/** Cables, wireless links and connection points (RAT-19). */
 import { Button, Card, Group, Stack, Table, Text, Title } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";

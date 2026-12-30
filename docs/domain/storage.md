@@ -34,4 +34,4 @@ the source's object and from the usage, which only ever warns
 ([ADR 0111](../adr/0111-storage-and-hetzner.md)).
 
 Usage is only known where a source delivers it (Hetzner Storage Boxes). Unknown usage is shown as
-missing, never as empty. There is no history of it yet (RTK-36).
+missing, never as empty. There is no history of it yet (RAT-36).

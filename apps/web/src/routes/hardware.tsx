@@ -1,4 +1,4 @@
-/** The hardware inventory (RTK-7). */
+/** The hardware inventory (RAT-7). */
 
 import { Anchor, Badge, Button, Card, Group, Stack, Table, Text } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";

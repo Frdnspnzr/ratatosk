@@ -1,4 +1,4 @@
-/** Wi-Fi: who broadcasts it and who joins (RTK-20). */
+/** Wi-Fi: who broadcasts it and who joins (RAT-20). */
 import { Anchor, Button, Card, Group, Stack, Text, Title } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";

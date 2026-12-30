@@ -163,7 +163,7 @@ const stepOf = ({ to, type, via, wifiId }: Edge): WayStep => ({
   ...(wifiId && { wifiId }),
 });
 
-/** The ways from a device to a provider line (RTK-21), over cables, wireless links and Wi-Fi. */
+/** The ways from a device to a provider line (RAT-21), over cables, wireless links and Wi-Fi. */
 export function waysToInternet(topology: Topology, deviceId: string): Ways {
   const { names, points, next } = buildGraph(topology);
   const start: WayStep[] = [{ type: "device", id: deviceId, via: null }];
@@ -230,7 +230,7 @@ function deadEnd(
   )[0] as WayStep[];
 }
 
-// --- Map (RTK-22) ----------------------------------------------------------------
+// --- Map (RAT-22) ----------------------------------------------------------------
 
 export interface MapNode {
   id: string;

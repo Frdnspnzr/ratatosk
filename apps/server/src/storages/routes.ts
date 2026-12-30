@@ -1,4 +1,4 @@
-/** Storage (RTK-23): `/api/workspaces/:workspaceId/storages`. */
+/** Storage (RAT-23): `/api/workspaces/:workspaceId/storages`. */
 import { DEFAULT_STORAGE_WARN_PERCENT, STORAGE_KINDS } from "@ratatosk/core";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";

@@ -1,4 +1,4 @@
-/** Networks and their pages (RTK-6). */
+/** Networks and their pages (RAT-6). */
 
 import { Anchor, Button, Card, Group, Stack, Table, Text } from "@mantine/core";
 import { compareAddresses } from "@ratatosk/core";

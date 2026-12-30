@@ -1,4 +1,4 @@
-/** Devices and their interfaces (RTK-5, RTK-6): `/api/workspaces/:workspaceId/devices`. */
+/** Devices and their interfaces (RAT-5, RAT-6): `/api/workspaces/:workspaceId/devices`. */
 import { canBeGateway, interfaceRefOf } from "@ratatosk/core";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";

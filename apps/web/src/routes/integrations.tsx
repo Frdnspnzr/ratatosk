@@ -1,4 +1,4 @@
-/** Configured sources and everything they have found (RTK-16). */
+/** Configured sources and everything they have found (RAT-16). */
 import { Alert, Badge, Button, Card, Group, Stack, Text, Title } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
