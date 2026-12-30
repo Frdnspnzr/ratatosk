@@ -1,4 +1,4 @@
-/** Locations (RTK-4). */
+/** Locations (RAT-4). */
 import { Button, Card, Group, Stack, Table, Text, TextInput } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";

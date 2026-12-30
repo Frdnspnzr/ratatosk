@@ -1,4 +1,4 @@
-/** CPU, memory and disk of a device: now, over time and where it comes from (RTK-15). */
+/** CPU, memory and disk of a device: now, over time and where it comes from (RAT-15). */
 import "@mantine/charts/styles.css";
 import { CompositeChart } from "@mantine/charts";
 import {

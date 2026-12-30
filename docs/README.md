@@ -5,7 +5,6 @@
 | [vision.md](vision.md)                               | Why this exists, product principles, hard requirements and their status |
 | [../GLOSSARY.md](../GLOSSARY.md)                     | The domain's terms, used the same way in code, UI and docs              |
 | [design.md](design.md)                               | How the UI looks and why                                                |
-| [backlog/](backlog/README.md)                        | Planned work, one file per item                                         |
 | [architecture.md](architecture.md)                   | System overview, repository layout, runtime                             |
 | [platform.md](platform.md)                           | Users, workspaces, roles, single-person mode                            |
 | [domain/inventory.md](domain/inventory.md)           | Locations, devices, networks, hardware, discovery and their rules       |

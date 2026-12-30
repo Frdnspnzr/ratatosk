@@ -1,4 +1,4 @@
-/** Locations (RTK-4): `/api/workspaces/:workspaceId/locations`. */
+/** Locations (RAT-4): `/api/workspaces/:workspaceId/locations`. */
 import { and, eq, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";

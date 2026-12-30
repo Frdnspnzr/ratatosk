@@ -1,5 +1,5 @@
 /**
- * Checks (RTK-12): `/api/workspaces/:workspaceId/checks`. Only owners set them up, because they
+ * Checks (RAT-12): `/api/workspaces/:workspaceId/checks`. Only owners set them up, because they
  * make the probe send requests into the network (docs/architecture.md).
  */
 import {

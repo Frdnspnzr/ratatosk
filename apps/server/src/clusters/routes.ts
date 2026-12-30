@@ -1,4 +1,4 @@
-/** Clusters (RTK-10): `/api/workspaces/:workspaceId/clusters`. */
+/** Clusters (RAT-10): `/api/workspaces/:workspaceId/clusters`. */
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";

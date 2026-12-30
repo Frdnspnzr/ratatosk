@@ -1,4 +1,4 @@
-/** Storage as shown in lists and on pages, and its form (RTK-23). */
+/** Storage as shown in lists and on pages, and its form (RAT-23). */
 import {
   Anchor,
   Group,

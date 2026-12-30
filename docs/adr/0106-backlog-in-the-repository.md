@@ -1,6 +1,6 @@
 # 0106 — The backlog lives in the repository, for now
 
-- **Status:** Accepted
+- **Status:** Superseded by [0112](0112-backlog-in-leeroy.md)
 - **Date:** 2026-12-29
 
 ## Context
@@ -11,7 +11,7 @@ that can be moved without retyping.
 
 ## Decision
 
-One Markdown file per item in [`docs/backlog/`](../backlog/README.md), with front matter whose fields
+One Markdown file per item in `docs/backlog/`, with front matter whose fields
 and values are named like Leeroy's (type, status, priority, labels, milestone, blocked by). Items are
 numbered `RTK-1`, `RTK-2`, … `pnpm backlog` prints the list.
 

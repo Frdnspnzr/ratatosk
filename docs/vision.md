@@ -30,7 +30,7 @@ gateway and NAS in a single box.
 ## Hard requirements
 
 They don't all have to exist on day one, but no decision may make them impossible. Status is
-updated as work lands; the plan is in the [backlog](backlog/README.md).
+updated as work lands.
 
 | ID  | Requirement                                                                                                                                   | Status        |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |

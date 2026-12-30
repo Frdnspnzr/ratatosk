@@ -1,4 +1,4 @@
-/** What sources have found, and what to make of it (RTK-16). */
+/** What sources have found, and what to make of it (RAT-16). */
 import {
   Anchor,
   Badge,

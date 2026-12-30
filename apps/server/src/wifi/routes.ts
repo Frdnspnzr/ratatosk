@@ -1,4 +1,4 @@
-/** Wi-Fi (RTK-20): `/api/workspaces/:workspaceId/wifis`. */
+/** Wi-Fi (RAT-20): `/api/workspaces/:workspaceId/wifis`. */
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";

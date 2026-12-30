@@ -88,7 +88,7 @@ permission **Read**. No address is asked for; the token is only sent to `api.het
   networks into provider networks (created if none covers the address). The public IPv6 network is
   not entered.
 - CPU is the share of all cores; network traffic is in bytes per second. Hetzner delivers neither
-  memory nor disk usage, so they are shown as unavailable. Object Storage has no API (RTK-29).
+  memory nor disk usage, so they are shown as unavailable. Object Storage has no API (RAT-29).
 - A volume has a size but no usage. A Storage Box has both.
 - Each read asks once per running server for its metrics. Hetzner allows 3600 requests per hour and
   project, enough for about 50 servers at one read a minute.

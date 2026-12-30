@@ -1,4 +1,4 @@
-/** One list of all devices, grouped by location (RTK-5). */
+/** One list of all devices, grouped by location (RAT-5). */
 import { Anchor, Button, Card, Group, Select, Table, Text } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";

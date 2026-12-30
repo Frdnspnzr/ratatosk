@@ -1,4 +1,4 @@
-/** Status and pausing (RTK-13): `/api/workspaces/:workspaceId/status` and `…/pause`. */
+/** Status and pausing (RAT-13): `/api/workspaces/:workspaceId/status` and `…/pause`. */
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";

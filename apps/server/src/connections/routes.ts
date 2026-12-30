@@ -1,4 +1,4 @@
-/** Connections and connection points (RTK-19): `…/connections`, `…/connection-points`. */
+/** Connections and connection points (RAT-19): `…/connections`, `…/connection-points`. */
 import { CONNECTION_KINDS, CONNECTION_POINT_KINDS } from "@ratatosk/core";
 import { eq, or } from "drizzle-orm";
 import { Hono } from "hono";

@@ -1,4 +1,4 @@
-/** A device's way to the internet (RTK-21). */
+/** A device's way to the internet (RAT-21). */
 import { Button, Card, Stack, Text, Timeline, Title } from "@mantine/core";
 import { type WayStep, waysToInternet } from "@ratatosk/core";
 import { useState } from "react";

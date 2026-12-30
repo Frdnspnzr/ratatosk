@@ -1,4 +1,4 @@
-/** The network as a picture, and the same as a list (RTK-22). */
+/** The network as a picture, and the same as a list (RAT-22). */
 import "@xyflow/react/dist/style.css";
 import { graphlib, layout } from "@dagrejs/dagre";
 import { Anchor, Card, Group, List, Paper, SegmentedControl, Stack, Text } from "@mantine/core";

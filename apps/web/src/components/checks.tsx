@@ -1,4 +1,4 @@
-/** The checks of a device or service (RTK-12). */
+/** The checks of a device or service (RAT-12). */
 import {
   Button,
   Card,

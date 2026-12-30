@@ -1,4 +1,4 @@
-/** The history of metrics (RTK-15): raw values for a week, hours for a year. */
+/** The history of metrics (RAT-15): raw values for a week, hours for a year. */
 import {
   HISTORY,
   type HistoryRange,

@@ -1,4 +1,4 @@
-/** Press `/`, type part of a name, address or MAC, land on the page (RTK-9). */
+/** Press `/`, type part of a name, address or MAC, land on the page (RAT-9). */
 
 import { Spotlight, spotlight } from "@mantine/spotlight";
 import { searchEntries } from "@ratatosk/core";

@@ -1,4 +1,4 @@
-/** Networks (RTK-6): `/api/workspaces/:workspaceId/networks`. */
+/** Networks (RAT-6): `/api/workspaces/:workspaceId/networks`. */
 import { formatCidr, parseCidr } from "@ratatosk/core";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
