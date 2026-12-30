@@ -1,7 +1,7 @@
 /** Integrations (GLOSSARY.md, ADR 0103): what a source delivers and what follows from it. */
 import type { CheckState } from "./checks.ts";
 
-export const SOURCE_KINDS = ["proxmox", "adguard", "hetzner"] as const;
+export const SOURCE_KINDS = ["proxmox", "adguard", "hetzner", "healthchecks"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const SOURCE_OBJECT_KINDS = [
@@ -13,6 +13,7 @@ export const SOURCE_OBJECT_KINDS = [
   "server",
   "volume",
   "storage_box",
+  "healthcheck",
 ] as const;
 export type SourceObjectKind = (typeof SOURCE_OBJECT_KINDS)[number];
 
@@ -28,8 +29,8 @@ export const SOURCE_STALE_SECONDS = 300;
 export const isSourceStale = (lastSuccessAt: Date | null, now: Date) =>
   !lastSuccessAt || now.getTime() - lastSuccessAt.getTime() > SOURCE_STALE_SECONDS * 1000;
 
-/** What a source says about whether a thing runs. */
-export type ObjectState = "up" | "down" | "unknown";
+/** What a source says about whether a thing runs; `late`: overdue, but not yet given up on. */
+export type ObjectState = "up" | "late" | "down" | "unknown";
 
 export interface SourceNic {
   name: string;

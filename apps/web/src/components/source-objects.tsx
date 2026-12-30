@@ -21,11 +21,12 @@ import {
   type Inventory,
   mainLocationId,
   send,
+  serviceLabel,
   useCanEdit,
   useChange,
   useWorkspaceId,
 } from "../inventory.ts";
-import { OBJECT_KIND_LABELS, OBJECT_STATE_LABELS } from "../labels.ts";
+import { OBJECT_KIND_LABELS, objectStateLabel } from "../labels.ts";
 import { ErrorAlert, FormModal } from "./ui.tsx";
 
 const endpoint = api.workspaces[":workspaceId"]["source-objects"].$get;
@@ -44,17 +45,27 @@ export function useSourceObjects() {
   });
 }
 
-const assigned = (object: SourceObject) => object.deviceId ?? object.clusterId ?? object.storageId;
+const assigned = (object: SourceObject) =>
+  object.deviceId ?? object.clusterId ?? object.storageId ?? object.serviceId;
 const isStorage = (object: SourceObject) =>
   object.kind === "volume" || object.kind === "storage_box";
+const isCheck = (object: SourceObject) => object.kind === "healthcheck";
 const targetKind = (object: SourceObject) =>
-  object.kind === "cluster" ? "Cluster" : isStorage(object) ? "Storage" : "Device";
+  object.kind === "cluster"
+    ? "Cluster"
+    : isStorage(object)
+      ? "Storage"
+      : isCheck(object)
+        ? "Service"
+        : "Device";
 const targetsOf = (inventory: Inventory, object: SourceObject) =>
   object.kind === "cluster"
     ? inventory.clusters
     : isStorage(object)
       ? inventory.storages
-      : inventory.devices;
+      : isCheck(object)
+        ? inventory.services.map((s) => ({ id: s.id, name: serviceLabel(inventory, s) }))
+        : inventory.devices;
 
 export function SourceObjects({
   inventory,
@@ -71,8 +82,13 @@ export function SourceObjects({
 
   const shown = objects.filter((object) => showIgnored || !object.ignored);
   const chosen = shown.filter((object) => selected.has(object.id));
-  const creatable = chosen.filter((o) => !assigned(o) && !o.gone);
-  const suggested = creatable.filter((o) => o.suggestion);
+  const open = chosen.filter((o) => !assigned(o) && !o.gone);
+  // A check belongs to a service that exists.
+  const creatable = open.filter((o) => !isCheck(o));
+  const suggested = open.filter((o) => o.suggestion);
+  // Several checks can go to one service in one step.
+  const assignable =
+    open.length === chosen.length && (open.length === 1 || open.every(isCheck)) ? open : [];
   const ignoredCount = objects.filter((o) => o.ignored).length;
   const [first] = chosen;
   const done = () => {
@@ -145,7 +161,7 @@ export function SourceObjects({
               <Button
                 size="xs"
                 variant="light"
-                disabled={chosen.length !== 1 || creatable.length !== 1}
+                disabled={assignable.length === 0}
                 onClick={() => setAssigning(first ?? null)}
               >
                 Assign to …
@@ -228,7 +244,7 @@ export function SourceObjects({
                     <Text size="sm">{OBJECT_KIND_LABELS[object.kind]}</Text>
                     {object.state && !object.gone && (
                       <Text size="xs" c="dimmed">
-                        {OBJECT_STATE_LABELS[object.state]}
+                        {objectStateLabel(object.kind, object.state)}
                         {object.node && ` · on ${object.node}`}
                       </Text>
                     )}
@@ -259,8 +275,9 @@ export function SourceObjects({
         <AssignModal
           inventory={inventory}
           object={assigning}
+          count={assignable.length}
           saving={assign}
-          onAssign={(targetId) => assign.mutate([{ id: assigning.id, targetId }])}
+          onAssign={(targetId) => assign.mutate(assignable.map(({ id }) => ({ id, targetId })))}
           onClose={() => {
             assign.reset();
             setAssigning(null);
@@ -282,6 +299,12 @@ function Assignment({ inventory, object }: { inventory: Inventory; object: Sourc
         renderRoot={(props) =>
           object.kind === "cluster" ? (
             <Link to="/workspaces/$workspaceId/clusters" params={{ workspaceId }} {...props} />
+          ) : isCheck(object) ? (
+            <Link
+              to="/workspaces/$workspaceId/services/$serviceId"
+              params={{ workspaceId, serviceId: target.id }}
+              {...props}
+            />
           ) : isStorage(object) ? (
             <Link
               to="/workspaces/$workspaceId/storage/$storageId"
@@ -312,12 +335,14 @@ function Assignment({ inventory, object }: { inventory: Inventory; object: Sourc
 function AssignModal({
   inventory,
   object,
+  count,
   saving,
   onAssign,
   onClose,
 }: {
   inventory: Inventory;
   object: SourceObject;
+  count: number;
   saving: { isPending: boolean; error: Error | null };
   onAssign: (targetId: string) => void;
   onClose: () => void;
@@ -325,7 +350,7 @@ function AssignModal({
   const [targetId, setTargetId] = useState(object.suggestion);
   return (
     <FormModal
-      title={`Assign ${object.name}`}
+      title={count > 1 ? `Assign ${count} checks` : `Assign ${object.name}`}
       onClose={onClose}
       onSubmit={() => targetId && onAssign(targetId)}
       saving={saving}

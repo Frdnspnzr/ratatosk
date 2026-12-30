@@ -66,8 +66,10 @@ apps/
       clusters/ services/ checks/ storages/
                      changes; checks/probe.ts is the probe's side of checks (ADR 0108)
       monitoring/    status of everything, its history, pausing (ADR 0104)
+      domains/       DNS names and where they should point (ADR 0113)
+      heartbeat/     telling a ping URL that the app and its jobs work
       sources/       sources, their objects, assignment and metric history (ADR 0109)
-      integrations/  reading Proxmox VE, AdGuard Home and Hetzner; certificate pinning
+      integrations/  reading Proxmox VE, AdGuard Home, Hetzner and Healthchecks; TLS pinning
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner
@@ -184,7 +186,8 @@ See [ADR 0007](adr/0007-authentication-with-better-auth.md):
   first-run setup pending?), `/api/probe/*` (needs `PROBE_TOKEN`) and the public half of the invitation flow
   (`/api/invitations/:token`, `…/sign-up`). `/api/admin/*` additionally needs the **instance
   owner**.
-- **Outgoing requests to user-supplied URLs** (integrations, checks) reach the local network on
+- **Outgoing requests to user-supplied addresses** (integrations, checks, a domain's resolver, the
+  heartbeat) reach the local network on
   purpose: that is where the infrastructure is. Only the workspace's owner can configure them. A
   hosted version would need a guard here, or run them only on the customer's probe.
 - **Workspace routes** (`/api/workspaces/:workspaceId/...`) use `requireWorkspaceRole(minimum)`

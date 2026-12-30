@@ -4,7 +4,7 @@ Terms as in the [glossary](../../GLOSSARY.md). Schema:
 [`schema.ts`](../../apps/server/src/db/schema.ts).
 
 ```
-sources ──< source_objects ── devices / clusters / storages (assignment)
+sources ──< source_objects ── devices / clusters / storages / services (assignment)
 devices ──< metric_settings, metric_samples, metric_hours
 ```
 
@@ -32,9 +32,11 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 | Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk        |
 | AdGuard Home | DHCP leases                                  | addresses of a network, hostnames for scans |
 | Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage      |
+| Healthchecks | checks                                       | status                                      |
 
 - An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
-  storage), at most one per source and target. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
+  storage), at most one per source and target. A Healthchecks check is assigned to a service,
+  which can have any number of them. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
 - Creating a device from an object adds interfaces for its MAC addresses where a network covers
   them.
 - Leases are not assigned: a lease belongs to whoever has its MAC address. Its address is shown on
@@ -51,6 +53,9 @@ hardware and services stay the user's.
 Besides its checks, a device's own status takes what its objects say (running: OK, stopped: Down,
 gone or unreadable: Unknown) and its metrics against the thresholds (memory warns from 90 %, disk
 warns from 80 % and is Down from 95 %; adjustable per device).
+
+A service takes what its Healthchecks checks say: up is OK, late (`grace`) a Warning, down is
+Down; new, paused, gone or unreadable is Unknown.
 
 ## Metrics
 
@@ -92,3 +97,12 @@ permission **Read**. No address is asked for; the token is only sent to `api.het
 - A volume has a size but no usage. A Storage Box has both.
 - Each read asks once per running server for its metrics. Hetzner allows 3600 requests per hour and
   project, enough for about 50 servers at one read a minute.
+
+## Healthchecks
+
+One source per project: in the project's settings, create a **read-only** API key. The address is
+`https://healthchecks.io` or your own instance. A key that can also change checks is accepted with a
+warning. Checks can't be created as services; assign them to existing ones under Integrations.
+
+For Ratatosk reporting to Healthchecks that it is alive, see
+[monitoring](monitoring.md#heartbeat).

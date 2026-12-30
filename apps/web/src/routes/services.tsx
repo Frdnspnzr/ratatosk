@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
 import { ChecksCard } from "../components/checks.tsx";
+import { DomainsCard } from "../components/domains.tsx";
 import { ServiceLink, ServiceModal, ServiceTree } from "../components/services.tsx";
 import { PauseButton, ThingStatusLine } from "../components/status.tsx";
 import { StorageLink } from "../components/storages.tsx";
@@ -19,6 +20,49 @@ import {
   useChange,
   useWorkspaceId,
 } from "../inventory.ts";
+import { objectStateLabel } from "../labels.ts";
+
+/** The checks of sources assigned to it, as their source says they are. */
+function HealthchecksCard({ service }: { service: Service }) {
+  const workspaceId = useWorkspaceId();
+  if (service.sources.length === 0) return null;
+  return (
+    <Card withBorder padding="lg">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Title order={3}>Healthchecks</Title>
+          <Anchor
+            size="sm"
+            renderRoot={(props) => (
+              <Link
+                to="/workspaces/$workspaceId/integrations"
+                params={{ workspaceId }}
+                {...props}
+              />
+            )}
+          >
+            Assign
+          </Anchor>
+        </Group>
+        {service.sources.map((source) => (
+          <Text key={source.objectId} size="sm">
+            {source.name}
+            <Text span c="dimmed">
+              {" · "}
+              {source.gone
+                ? "Gone"
+                : source.state
+                  ? objectStateLabel(source.kind, source.state)
+                  : "Known"}
+              {" · "}
+              {source.sourceName}
+            </Text>
+          </Text>
+        ))}
+      </Stack>
+    </Card>
+  );
+}
 
 function DeviceLink({ id, inventory }: { id: string; inventory: Inventory }) {
   const workspaceId = useWorkspaceId();
@@ -185,6 +229,8 @@ function Details({ inventory, service }: { inventory: Inventory; service: Servic
           )}
         </Stack>
       </Card>
+      <HealthchecksCard service={service} />
+      <DomainsCard inventory={inventory} target={{ serviceId: service.id }} />
       <ChecksCard
         target={{ serviceId: service.id, deviceId: null, storageId: null }}
         checks={inventory.checks}

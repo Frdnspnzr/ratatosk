@@ -10,11 +10,13 @@ export function registerSourceJob(
   jobs: ReturnType<typeof createBackgroundJobs>,
   deps: SyncDeps,
   log: { error(data: object, message: string): void },
+  succeeded: () => void = () => {},
 ) {
   const failed = (error: unknown) => log.error({ error }, "reading a source failed");
   const run = () =>
     syncAll(deps, failed)
       .then(() => pruneMetrics(deps.db, deps.now()))
+      .then(succeeded)
       .catch(failed);
   return jobs.register(
     "sources",

@@ -365,3 +365,89 @@ describe("metrics", () => {
     expect((await metrics(plain)).map((m) => m.sourceObjectId)).toEqual([null, null, null]);
   });
 });
+
+describe("healthchecks", () => {
+  const source = {
+    kind: "healthchecks",
+    name: "Cron",
+    url: "https://checks.example.com",
+    secret: "read-only-key",
+  };
+  const setUp = async () => {
+    fake.healthchecks = [
+      { name: "backup", status: "up" },
+      { name: "sync", status: "up" },
+    ];
+    const host = await json<{ id: string }>(
+      await world.owner.post(`${base}/devices`, {
+        name: "box",
+        form: "physical",
+        roles: ["server"],
+      }),
+    );
+    const service = await json<{ id: string }>(
+      await world.owner.post(`${base}/services`, { name: "backup", hostId: host.id }),
+    );
+    const created = await world.owner.post(`${base}/sources`, source);
+    expect(created.status).toBe(201);
+    const { id } = await json<{ id: string }>(created);
+    return { sourceId: id, serviceId: service.id };
+  };
+  const checks = async () =>
+    (
+      await json<{
+        objects: { id: string; name: string; serviceId: string; suggestion: string | null }[];
+      }>(await world.viewer.get(`${base}/source-objects`))
+    ).objects;
+  const statusOf = async (id: string) =>
+    (
+      await json<{ things: Record<string, { status: string }> }>(
+        await world.viewer.get(`${base}/status`),
+      )
+    ).things[id]?.status;
+
+  it("gives a service the status of the checks assigned to it, several of them", async () => {
+    const { sourceId, serviceId } = await setUp();
+    const found = await checks();
+    expect(found.map((o) => [o.name, o.suggestion])).toEqual([
+      ["backup", serviceId],
+      ["sync", null],
+    ]);
+    const assigned = await world.editor.post(`${base}/source-objects/assign`, {
+      assignments: found.map((o) => ({ id: o.id, targetId: serviceId })),
+    });
+    expect(assigned.status).toBe(204);
+    expect(await statusOf(serviceId)).toBe("ok");
+
+    const read = async (status: string) => {
+      fake.healthchecks = [
+        { name: "backup", status: "up" },
+        { name: "sync", status },
+      ];
+      await world.editor.post(`${base}/sources/${sourceId}/sync`);
+      return statusOf(serviceId);
+    };
+    expect(await read("grace")).toBe("warning");
+    expect(await read("down")).toBe("down");
+    const { services } = await json<{ services: { problems: string[] }[] }>(
+      await world.viewer.get(`${base}/inventory`),
+    );
+    expect(services[0]?.problems).toEqual(["sync is down, says Cron"]);
+    expect(await read("paused")).toBe("unknown");
+
+    down = true;
+    await world.editor.post(`${base}/sources/${sourceId}/sync`);
+    expect(await statusOf(serviceId)).toBe("unknown");
+  });
+
+  it("assigns only to services of the workspace and creates nothing", async () => {
+    await setUp();
+    const [check] = await checks();
+    const create = await world.editor.post(`${base}/source-objects/create`, { ids: [check?.id] });
+    expect(create.status).toBe(409);
+    const assign = await world.editor.post(`${base}/source-objects/assign`, {
+      assignments: [{ id: check?.id, targetId: lan }],
+    });
+    expect(assign.status).toBe(404);
+  });
+});

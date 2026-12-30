@@ -11,7 +11,7 @@ export function worstState(states: readonly CheckState[]): CheckState | null {
 
 export interface StatusThing {
   id: string;
-  kind: "device" | "service" | "cluster" | "storage";
+  kind: "device" | "service" | "cluster" | "storage" | "domain";
   /** From its checks; null if it has none. */
   own: CheckState | null;
   paused: boolean;

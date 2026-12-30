@@ -48,3 +48,4 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0110](0110-connections-without-ports.md)          | Connections without ports; the way is computed             | Accepted |
 | [0111](0111-storage-and-hetzner.md)                | A full storage only warns; Hetzner is one fixed address    | Accepted |
 | [0112](0112-backlog-in-leeroy.md)                  | The backlog lives in Leeroy                                | Accepted |
+| [0113](0113-domains-resolved-by-the-app.md)        | Domains are resolved by the app and judged on reading      | Accepted |

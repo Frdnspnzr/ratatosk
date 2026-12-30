@@ -113,6 +113,7 @@ export async function seedDemo({
     await seedScan({ db, client: owner, id: own.id, dataset });
     await seedResults({ db, id: own.id, dataset });
     await seedSources({ db, client: owner, id: own.id, dataset });
+    await seedDomains({ client: owner, id: own.id, dataset });
     return { workspaces: 1 };
   }
 
@@ -121,6 +122,7 @@ export async function seedDemo({
   await seedScan({ db, client: owner, id: main.id, dataset });
   await seedResults({ db, id: main.id, dataset });
   await seedSources({ db, client: owner, id: main.id, dataset });
+  await seedDomains({ client: owner, id: main.id, dataset });
   const second = await createWorkspace(owner, dataset.second);
   await seedWorkspace({ client: owner, id: second.id, workspace: dataset.second, log });
 
@@ -275,6 +277,35 @@ async function seedWorkspace({
       serviceId: service ? services.get(service) : null,
       config,
     });
+  }
+}
+
+async function seedDomains({
+  client,
+  id,
+  dataset,
+}: {
+  client: ApiClient;
+  id: string;
+  dataset: DemoDataset;
+}) {
+  const base = `/workspaces/${id}`;
+  const { services, devices } = await call<{
+    services: { id: string; name: string }[];
+    devices: { id: string; name: string }[];
+  }>(client, "GET", `${base}/inventory`);
+  const idOf = (things: { id: string; name: string }[], name: string) =>
+    things.find((thing) => thing.name === name)?.id;
+  for (const { expects, ...domain } of dataset.domains) {
+    const expectation =
+      "service" in expects
+        ? { type: "service", serviceId: idOf(services, expects.service) }
+        : "device" in expects
+          ? { type: "device", deviceId: idOf(devices, expects.device) }
+          : "cname" in expects
+            ? { type: "cname", ...expects }
+            : { type: "addresses", ...expects };
+    await call(client, "POST", `${base}/domains`, { ...domain, expectation });
   }
 }
 

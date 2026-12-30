@@ -13,6 +13,7 @@ import {
   EndLink,
 } from "../components/connections.tsx";
 import { DeviceModal } from "../components/device-form.tsx";
+import { DomainsCard } from "../components/domains.tsx";
 import { InterfaceModal } from "../components/interface-form.tsx";
 import { MetricsCard } from "../components/metrics.tsx";
 import { ServiceModal, ServiceTree } from "../components/services.tsx";
@@ -44,7 +45,7 @@ import {
   FORM_LABELS,
   METHOD_LABELS,
   OBJECT_KIND_LABELS,
-  OBJECT_STATE_LABELS,
+  objectStateLabel,
 } from "../labels.ts";
 
 export function DevicePage() {
@@ -138,6 +139,8 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
       </Card>
 
       <ConnectionsCard inventory={inventory} device={device} />
+
+      <DomainsCard inventory={inventory} target={{ deviceId: device.id }} />
 
       {!(device.roles.length === 1 && device.roles[0] === "client") && (
         <ChecksCard
@@ -394,7 +397,11 @@ function Sources({ device }: { device: Device }) {
         <Text key={source.objectId} size="sm" c="dimmed">
           {OBJECT_KIND_LABELS[source.kind]} “{source.name}” in {source.sourceName}
           {" · "}
-          {source.gone ? "Gone" : source.state ? OBJECT_STATE_LABELS[source.state] : "Known"}
+          {source.gone
+            ? "Gone"
+            : source.state
+              ? objectStateLabel(source.kind, source.state)
+              : "Known"}
         </Text>
       ))}
       {device.problems.map((problem) => (

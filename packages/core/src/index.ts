@@ -1,6 +1,7 @@
 export * from "./app.ts";
 export * from "./checks.ts";
 export * from "./discovery.ts";
+export * from "./domains.ts";
 export * from "./integrations.ts";
 export * from "./inventory.ts";
 export * from "./money.ts";

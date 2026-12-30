@@ -33,6 +33,7 @@ import { DashboardPage } from "./routes/dashboard.tsx";
 import { DevicePage } from "./routes/device.tsx";
 import { DevicesPage } from "./routes/devices.tsx";
 import { DiscoveryPage } from "./routes/discovery.tsx";
+import { DomainsPage } from "./routes/domains.tsx";
 import { HardwareItemPage, HardwarePage } from "./routes/hardware.tsx";
 import { IntegrationsPage } from "./routes/integrations.tsx";
 import { InvitePage } from "./routes/invite.tsx";
@@ -310,6 +311,12 @@ const discoveryRoute = createRoute({
   component: DiscoveryPage,
 });
 
+const domainsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/domains",
+  component: DomainsPage,
+});
+
 const clustersRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/clusters",
@@ -409,6 +416,7 @@ export const router = createRouter({
         hardwareItemRoute,
         locationsRoute,
         discoveryRoute,
+        domainsRoute,
         clustersRoute,
         servicesRoute,
         serviceRoute,

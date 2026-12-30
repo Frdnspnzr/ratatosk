@@ -139,6 +139,7 @@ function Unassigned({ inventory, hosts }: { inventory: Inventory; hosts: Host[] 
       !o.deviceId &&
       !o.clusterId &&
       !o.storageId &&
+      !o.serviceId &&
       !o.gone &&
       !(o.kind === "lease" && o.macs.some((mac) => scanned.has(mac))),
   );

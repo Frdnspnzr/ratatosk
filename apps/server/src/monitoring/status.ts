@@ -3,6 +3,7 @@ import {
   type CheckState,
   computeStatuses,
   currentState,
+  judgeDomain,
   type Status,
   type StatusThing,
   worstState,
@@ -13,6 +14,9 @@ import {
   checks,
   clusters,
   devices,
+  domains,
+  interfaces,
+  networks,
   serviceStorages,
   services,
   statusEvents,
@@ -20,8 +24,15 @@ import {
   thingStatuses,
   workspaces,
 } from "../db/schema.ts";
+import { expectedTarget } from "../domains/expect.ts";
 import { changeWorkspace } from "../lib/domain.ts";
-import { findings, loadObjects, loadSettings, storageFindings } from "../sources/objects.ts";
+import {
+  findings,
+  loadObjects,
+  loadSettings,
+  serviceFindings,
+  storageFindings,
+} from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
@@ -49,6 +60,10 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
     if (device.roles.length === 1 && device.roles[0] === "client") continue;
     const found = findings(device.id, objects, settings, now).map((finding) => finding.state);
     if (found.length > 0) states.set(device.id, [...(states.get(device.id) ?? []), ...found]);
+  }
+  for (const service of serviceRows) {
+    const found = serviceFindings(service.id, objects, now).map((finding) => finding.state);
+    if (found.length > 0) states.set(service.id, [...(states.get(service.id) ?? []), ...found]);
   }
   for (const storage of storageRows) {
     const found = storageFindings(storage, objects, now).map((finding) => finding.state);
@@ -101,6 +116,25 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
       own: own(storage.id),
       paused: storage.paused,
       dependsOn: present(storage.deviceId, storage.clusterId),
+    });
+  }
+  const documented = {
+    devices: deviceRows,
+    services: serviceRows,
+    interfaces: await tx.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
+    networks: await tx.select().from(networks).where(eq(networks.workspaceId, workspaceId)),
+    objects,
+  };
+  for (const domain of await tx
+    .select()
+    .from(domains)
+    .where(eq(domains.workspaceId, workspaceId))) {
+    add(domain.name, {
+      id: domain.id,
+      kind: "domain",
+      own: judgeDomain(expectedTarget(domain, documented), domain, now).state,
+      paused: domain.paused,
+      dependsOn: present(domain.serviceId, domain.deviceId),
     });
   }
   return { things, names };

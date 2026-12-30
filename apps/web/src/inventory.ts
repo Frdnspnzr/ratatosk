@@ -26,6 +26,7 @@ export type Connection = Inventory["connections"][number];
 export type ConnectionPoint = Inventory["connectionPoints"][number];
 export type Wifi = Inventory["wifis"][number];
 export type Storage = Inventory["storages"][number];
+export type Domain = Inventory["domains"][number];
 export type { DeviceForm, DeviceRole };
 
 export const inventoryQuery = (workspaceId: string) =>

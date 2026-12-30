@@ -41,6 +41,13 @@ const FIELDS = {
     usernamePlaceholder: "",
     secret: "Password",
   },
+  // The API key says which project; there is no user.
+  healthchecks: {
+    url: "https://healthchecks.io",
+    username: "",
+    usernamePlaceholder: "",
+    secret: "API key (read-only)",
+  },
   // One fixed service: only its token is asked for.
   hetzner: { url: "", username: "", usernamePlaceholder: "", secret: "API token" },
 } as const;
@@ -56,6 +63,7 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
   const fields = FIELDS[kind];
   const sources = api.workspaces[":workspaceId"].sources;
   const fixed = kind === "hetzner";
+  const keyOnly = kind === "healthchecks";
   const json = { kind, name, url: fixed ? undefined : url, username, secret, fingerprint };
 
   const check = useMutation({
@@ -104,6 +112,8 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
             value={kind}
             onChange={(value) => {
               setKind(value as Source["kind"]);
+              // The hosted service is the usual one; a self-hosted address replaces it.
+              changeUrl(value === "healthchecks" ? FIELDS.healthchecks.url : "");
               test.reset();
             }}
           />
@@ -118,6 +128,11 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
         <Text size="sm" c="dimmed">
           In the project, under Security, create an API token with the permission <Code>Read</Code>.
           It covers one project; add a source for each.
+        </Text>
+      ) : keyOnly ? (
+        <Text size="sm" c="dimmed">
+          In the project, under Settings, create a read-only API key. It covers one project; add a
+          source for each.
         </Text>
       ) : (
         <Alert color="warning">
@@ -143,10 +158,10 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
       )}
       {!fixed && url.startsWith("http:") && (
         <Text size="sm" c="warning">
-          Without https, the password crosses your network unencrypted.
+          Without https, the {keyOnly ? "key" : "password"} crosses your network unencrypted.
         </Text>
       )}
-      {!fixed && (
+      {!fixed && !keyOnly && (
         <TextInput
           label={fields.username}
           required

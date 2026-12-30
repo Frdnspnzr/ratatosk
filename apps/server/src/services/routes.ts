@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import type { Database } from "../db/client.ts";
-import { devices, serviceStorages, services, storages } from "../db/schema.ts";
+import { devices, domains, serviceStorages, services, storages } from "../db/schema.ts";
 import { changeWorkspace, conflict, listNames, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
@@ -139,6 +139,17 @@ export function serviceRoutes({
           .orderBy(services.name);
         if (inside.length > 0) {
           throw conflict("in_use", `${listNames(inside.map((s) => s.name))} run in it.`);
+        }
+        const expected = await tx
+          .select({ name: domains.name })
+          .from(domains)
+          .where(eq(domains.serviceId, id))
+          .orderBy(domains.name);
+        if (expected.length > 0) {
+          throw conflict(
+            "in_use",
+            `${listNames(expected.map((d) => d.name))} should point at it. Change that first.`,
+          );
         }
         await tx.delete(services).where(eq(services.id, id));
       });

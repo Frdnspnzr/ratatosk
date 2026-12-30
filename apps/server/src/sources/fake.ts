@@ -1,4 +1,5 @@
-/** Invented Proxmox VE and AdGuard Home answers, for tests and the demo. */
+/** Invented answers of the systems sources read, for tests and the demo. */
+import type { DnsAnswer } from "@ratatosk/core";
 import type { SourceConnector } from "./connect.ts";
 
 export interface FakeGuest {
@@ -21,6 +22,7 @@ export interface FakeInfrastructure {
   guests: FakeGuest[];
   leases: { mac: string; ip: string; hostname: string; static: boolean }[];
   hetzner?: FakeHetzner;
+  healthchecks?: { name: string; status: string }[];
 }
 
 export interface FakeHetzner {
@@ -187,6 +189,15 @@ export function fakeFetch(world: FakeInfrastructure): typeof fetch {
       return data === undefined ? new Response("{}", { status: 500 }) : Response.json({ data });
     }
     if (pathname.startsWith("/v1/") && world.hetzner) return hetzner(world.hetzner, pathname);
+    if (pathname === "/api/v3/checks/" && world.healthchecks) {
+      return Response.json({
+        checks: world.healthchecks.map(({ name, status }) => ({
+          name,
+          status,
+          unique_key: `key-${name}`,
+        })),
+      });
+    }
     if (pathname === "/control/dhcp/status") {
       const lease = ({ mac, ip, hostname }: FakeInfrastructure["leases"][number]) => ({
         mac,
@@ -202,6 +213,12 @@ export function fakeFetch(world: FakeInfrastructure): typeof fetch {
     return new Response("{}", { status: 404 });
   };
 }
+
+/** A resolver that knows exactly `records`. */
+export const fakeDns =
+  (records: Record<string, DnsAnswer>) =>
+  async (name: string): Promise<DnsAnswer> =>
+    records[name] ?? { addresses: [], cnames: [] };
 
 export const fakeConnector = (world: FakeInfrastructure): SourceConnector => ({
   fetch: () => fakeFetch(world),

@@ -35,12 +35,16 @@ export const cleanText = (value: unknown) =>
 export async function getJson(
   { url, fetch }: SourceAccess,
   path: string,
-  authorization: string,
+  /** The `authorization` header, or whatever headers carry the credential. */
+  credential: string | Record<string, string>,
 ): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(`${url}${path}`, {
-      headers: { authorization, accept: "application/json" },
+      headers: {
+        ...(typeof credential === "string" ? { authorization: credential } : credential),
+        accept: "application/json",
+      },
       // A redirect would carry the credential somewhere else.
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
