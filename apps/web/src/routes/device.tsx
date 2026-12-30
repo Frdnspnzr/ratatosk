@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { ChecksCard } from "../components/checks.tsx";
 import {
   CableHardware,
+  ConnectionActions,
   ConnectionModal,
   describeConnection,
   EndLink,
@@ -288,18 +289,21 @@ function ConnectionsCard({ inventory, device }: { inventory: Inventory; device: 
           </Text>
         )}
         {connections.map((connection) => (
-          <Stack key={connection.id} gap={2}>
-            <Group gap="xs">
-              <EndLink
-                inventory={inventory}
-                end={connection.a.id === device.id ? connection.b : connection.a}
-              />
-              <Text size="sm" c="dimmed">
-                {describeConnection(connection)}
-              </Text>
-            </Group>
-            <CableHardware inventory={inventory} connection={connection} />
-          </Stack>
+          <Group key={connection.id} justify="space-between" gap="xs">
+            <Stack gap={2}>
+              <Group gap="xs">
+                <EndLink
+                  inventory={inventory}
+                  end={connection.a.id === device.id ? connection.b : connection.a}
+                />
+                <Text size="sm" c="dimmed">
+                  {describeConnection(connection)}
+                </Text>
+              </Group>
+              <CableHardware inventory={inventory} connection={connection} />
+            </Stack>
+            <ConnectionActions inventory={inventory} connection={connection} />
+          </Group>
         ))}
       </Stack>
       {adding && (

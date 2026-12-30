@@ -5,11 +5,11 @@ import { useState } from "react";
 import { api } from "../api.ts";
 import {
   CableHardware,
+  ConnectionActions,
   ConnectionModal,
   ConnectionPointModal,
   describeConnection,
   EndLink,
-  endName,
 } from "../components/connections.tsx";
 import { DeleteButton, Empty, PageHeader, WithInventory } from "../components/ui.tsx";
 import {
@@ -107,17 +107,6 @@ function ConnectionRow({
   inventory: Inventory;
   connection: Connection;
 }) {
-  const workspaceId = useWorkspaceId();
-  const canEdit = useCanEdit();
-  const [editing, setEditing] = useState(false);
-  const deletion = useChange(() =>
-    send(
-      api.workspaces[":workspaceId"].connections[":connectionId"].$delete({
-        param: { workspaceId, connectionId: connection.id },
-      }),
-    ),
-  );
-  const what = `connection from ${endName(inventory, connection.a)} to ${endName(inventory, connection.b)}`;
   return (
     <Table.Tr>
       <Table.Td>
@@ -131,27 +120,7 @@ function ConnectionRow({
         <CableHardware inventory={inventory} connection={connection} />
       </Table.Td>
       <Table.Td>
-        {canEdit && (
-          <Group justify="flex-end" gap="xs" wrap="nowrap">
-            <Button
-              size="xs"
-              variant="subtle"
-              color="gray"
-              aria-label={`Edit ${what}`}
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </Button>
-            <DeleteButton what={what} deletion={deletion} />
-          </Group>
-        )}
-        {editing && (
-          <ConnectionModal
-            inventory={inventory}
-            connection={connection}
-            onClose={() => setEditing(false)}
-          />
-        )}
+        <ConnectionActions inventory={inventory} connection={connection} />
       </Table.Td>
     </Table.Tr>
   );
