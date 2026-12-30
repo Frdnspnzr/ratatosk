@@ -7,6 +7,7 @@ status: Resolved
 priority: medium
 labels: [Services]
 milestone: "0.3"
+blocked_by: []
 ---
 
 The same software often runs on several servers, and each needs its own service (Docker on every
