@@ -10,6 +10,7 @@ import type { SecretBox } from "../lib/secret-box.ts";
 import { refreshStatuses } from "../monitoring/status.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { readSource, type SourceConnector } from "./connect.ts";
+import { applyInterfaces } from "./interfaces.ts";
 import { recordSamples, type Sample } from "./metrics.ts";
 import {
   assignedTo,
@@ -156,6 +157,7 @@ export async function recordReading(
     .set({ error: "", warnings: reading.warnings, lastSuccessAt: now })
     .where(eq(sources.id, source.id));
   await applyPlacement(tx, source.workspaceId);
+  await applyInterfaces(tx, source.workspaceId);
   await measure(tx, source.workspaceId, source.id, now);
 }
 

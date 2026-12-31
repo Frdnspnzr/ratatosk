@@ -18,6 +18,7 @@ import { changeWorkspace, conflict, listNames, notFound, refusals } from "../lib
 import { findInWorkspace } from "../lib/find.ts";
 import { assertNoCycle } from "../lib/graph.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { deliveredInterface, loadAddressing, shownAddresses } from "../sources/interfaces.ts";
 import { deliveredPlacement, loadObjects } from "../sources/objects.ts";
 import {
   assertDeviceLinks,
@@ -215,7 +216,27 @@ export function deviceRoutes({
           );
           if (current.deviceId !== device.id) throw notFound("Interface");
           await assertInterface(tx, workspaceId, device, input, current.id);
-          await tx.update(interfaces).set(input).where(eq(interfaces.id, current.id));
+          const addressing = await loadAddressing(tx, workspaceId);
+          const delivered = deliveredInterface(current, addressing);
+          const [key, what] =
+            delivered?.by === "network"
+              ? (["networkId", "network"] as const)
+              : (["mac", "MAC address"] as const);
+          if (delivered && input[key] !== current[key]) {
+            throw conflict("delivered", `Its ${what} comes from ${delivered.source}.`);
+          }
+          // What was entered and a source says too isn't offered for editing, so it stays.
+          const said = shownAddresses(current, addressing).filter((a) => a.delivered);
+          const isSaid = ({ address }: { address: string }) =>
+            said.some((a) => a.address === address);
+          const addresses = [
+            ...current.addresses.filter(isSaid),
+            ...input.addresses.filter((a) => !isSaid(a)),
+          ];
+          await tx
+            .update(interfaces)
+            .set({ ...input, addresses })
+            .where(eq(interfaces.id, current.id));
         });
         return c.body(null, 204);
       },
@@ -242,6 +263,13 @@ export function deviceRoutes({
             throw conflict(
               "in_use",
               "Checks take their target from it. Change or delete them first.",
+            );
+          }
+          const delivered = deliveredInterface(current, await loadAddressing(tx, workspaceId));
+          if (delivered) {
+            throw conflict(
+              "delivered",
+              `It comes from ${delivered.source}, which would add it again. Remove it there or unassign the device.`,
             );
           }
           await tx.delete(interfaces).where(eq(interfaces.id, current.id));

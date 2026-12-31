@@ -1,26 +1,21 @@
 /**
- * What follows from the objects of sources: what is delivered about a device, its status, its
- * metrics and the addresses of leases. Delivered values are computed from the objects wherever
+ * What follows from the objects of sources: what is delivered about a device, its status and its
+ * metrics (interfaces: `interfaces.ts`). Delivered values are computed from the objects wherever
  * possible, so nothing a person entered is ever overwritten by a source forgetting it.
  */
 import {
   type CheckState,
   DEFAULT_THRESHOLDS,
-  inRanges,
-  isIpv6,
   isSourceStale,
   METRICS,
   type Metric,
-  type NetworkKind,
-  type ShownAddress,
-  type SourceNic,
   type StorageLimits,
   thresholdState,
   usageState,
   usedPercent,
 } from "@ratatosk/core";
 import { asc, eq } from "drizzle-orm";
-import { interfaces, metricSettings, networks, sourceObjects, sources } from "../db/schema.ts";
+import { metricSettings, sourceObjects, sources } from "../db/schema.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 export type ObjectRow = typeof sourceObjects.$inferSelect;
@@ -188,76 +183,6 @@ export function findings(
     found.push({ state, message: `${METRIC_NAMES[metric]} ${Math.round(value)} % used` });
   }
   return found;
-}
-
-interface AddressedInterface {
-  deviceId: string;
-  mac: string | null;
-  addresses: readonly ShownAddress[];
-}
-
-/** Whether a network card a source sees in a device is this interface of it. */
-const isSameCard = (nic: SourceNic, entry: AddressedInterface, kind: NetworkKind | undefined) =>
-  nic.mac
-    ? nic.mac === entry.mac
-    : (nic.internet && kind === "internet") ||
-      entry.addresses.some((a) => nic.addresses.includes(a.address));
-
-/**
- * The addresses of an interface with what sources say about it. Leases count for its MAC address, as
- * far as they are in the network; a gone one shows only while no current one replaces it. The IPv6
- * addresses come from the objects assigned to its device, whatever the network's ranges: the prefix
- * of an internet connection changes (ADR 0114).
- */
-export function shownAddresses(
-  entry: AddressedInterface,
-  network: { kind: NetworkKind; ranges: readonly string[] } | undefined,
-  objects: readonly SourceObject[],
-): ShownAddress[] {
-  const shown: ShownAddress[] = entry.addresses.map((a) => ({ ...a }));
-  const leases = objects.filter(
-    (o) => o.data.lease && o.data.lease.mac === entry.mac && !o.ignored,
-  );
-  for (const object of [...leases].sort((a, b) => Number(!!a.goneAt) - Number(!!b.goneAt))) {
-    const lease = object.data.lease as NonNullable<typeof object.data.lease>;
-    if (!inRanges(lease.address, network?.ranges ?? [])) continue;
-    const same = shown.find((a) => a.address === lease.address);
-    if (same) {
-      same.source ??= object.source.name;
-    } else if (!object.goneAt || !shown.some((a) => a.delivered)) {
-      shown.push({
-        address: lease.address,
-        method: lease.static ? "static" : "dhcp",
-        source: object.source.name,
-        delivered: true,
-        ...(object.goneAt && { gone: true }),
-      });
-    }
-  }
-  for (const object of assignedTo(objects, entry.deviceId)) {
-    if (object.goneAt) continue;
-    const cards = (object.data.nics ?? []).filter((nic) => isSameCard(nic, entry, network?.kind));
-    for (const address of cards.flatMap((nic) => nic.addresses).filter(isIpv6)) {
-      const same = shown.find((a) => a.address === address);
-      if (same) same.source ??= object.source.name;
-      else shown.push({ address, method: null, source: object.source.name, delivered: true });
-    }
-  }
-  return shown;
-}
-
-/** The workspace's interfaces with the addresses they have now, for checks to take targets from. */
-export async function loadTargets(tx: Tx, workspaceId: string) {
-  const objects = await loadObjects(tx, workspaceId);
-  const rows = await tx
-    .select({ entry: interfaces, network: networks })
-    .from(interfaces)
-    .innerJoin(networks, eq(networks.id, interfaces.networkId))
-    .where(eq(interfaces.workspaceId, workspaceId));
-  return rows.map(({ entry, network }) => ({
-    ...entry,
-    addresses: shownAddresses(entry, network, objects).filter((a) => !a.gone),
-  }));
 }
 
 /** The hostname a lease knows for each MAC address. */
