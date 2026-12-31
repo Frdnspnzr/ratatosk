@@ -136,7 +136,45 @@ export function FormModal({
   );
 }
 
-/** A delete button that asks first and shows why the server refuses. */
+type Deletion = Saving & { mutate: (input: undefined) => void; reset: () => void };
+
+/** Asks before something is deleted and shows why the server refuses. */
+export function DeleteModal({
+  what,
+  note,
+  deletion,
+  opened,
+  onClose,
+}: {
+  what: string;
+  note?: string | undefined;
+  deletion: Deletion;
+  opened: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal opened={opened} onClose={onClose} title={`Delete ${what}?`}>
+      <Stack gap="sm">
+        <Text size="sm">{note ?? "This can't be undone."}</Text>
+        {deletion.error && <ErrorAlert>{deletion.error.message}</ErrorAlert>}
+        <Group justify="flex-end">
+          <Button variant="subtle" color="gray" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            color="down"
+            loading={deletion.isPending}
+            onClick={() => deletion.mutate(undefined)}
+          >
+            Delete
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+/** A delete button that asks first. */
 export function DeleteButton({
   what,
   note,
@@ -144,7 +182,7 @@ export function DeleteButton({
 }: {
   what: string;
   note?: string;
-  deletion: Saving & { mutate: (input: undefined) => void; reset: () => void };
+  deletion: Deletion;
 }) {
   const [opened, modal] = useDisclosure(false);
   return (
@@ -161,24 +199,13 @@ export function DeleteButton({
       >
         Delete
       </Button>
-      <Modal opened={opened} onClose={modal.close} title={`Delete ${what}?`}>
-        <Stack gap="sm">
-          <Text size="sm">{note ?? "This can't be undone."}</Text>
-          {deletion.error && <ErrorAlert>{deletion.error.message}</ErrorAlert>}
-          <Group justify="flex-end">
-            <Button variant="subtle" color="gray" onClick={modal.close}>
-              Cancel
-            </Button>
-            <Button
-              color="down"
-              loading={deletion.isPending}
-              onClick={() => deletion.mutate(undefined)}
-            >
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <DeleteModal
+        what={what}
+        note={note}
+        deletion={deletion}
+        opened={opened}
+        onClose={modal.close}
+      />
     </>
   );
 }

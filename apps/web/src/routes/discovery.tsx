@@ -147,7 +147,7 @@ function Unassigned({ inventory, hosts }: { inventory: Inventory; hosts: Host[] 
   return (
     <Stack gap="sm">
       <Title order={3}>From integrations</Title>
-      <SourceObjects inventory={inventory} objects={open} />
+      <SourceObjects inventory={inventory} objects={open} onlyUnassigned />
     </Stack>
   );
 }

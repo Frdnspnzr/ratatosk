@@ -4,6 +4,7 @@ import {
   compareAddresses,
   inRanges,
   isPrivateMac,
+  matchesAddress,
   normalizeInterfaceAddress,
   normalizeIp,
   normalizeMac,
@@ -104,5 +105,39 @@ describe("MAC addresses", () => {
     expect(isPrivateMac("02:00:5e:00:53:01")).toBe(true);
     expect(isPrivateMac("da:a1:19:00:00:01")).toBe(true);
     expect(isPrivateMac("00:00:5e:00:53:01")).toBe(false);
+  });
+});
+
+describe("finding by address", () => {
+  const addresses = ["192.0.2.10", "2001:db8:1::8", "2001:db8:2::/64"];
+  const macs = ["00:00:5e:00:53:1a"];
+  const finds = (query: string) => matchesAddress(query, addresses, macs);
+
+  it("takes parts, whole addresses in any spelling and ranges", () => {
+    for (const query of [
+      "",
+      " 192.0.2.1",
+      ".10",
+      "2001:DB8:1:0:0:0:0:8",
+      "192.0.2.0/24",
+      "2001:db8::/32",
+      "2001:db8:2::42",
+    ]) {
+      expect(finds(query), query).toBe(true);
+    }
+    for (const query of ["192.0.3", "192.0.2.11", "198.51.100.0/24", "2001:db8:3::1", "nas"]) {
+      expect(finds(query), query).toBe(false);
+    }
+  });
+
+  it("takes MAC addresses and parts of them in any spelling", () => {
+    for (const query of ["00:00:5E", "00-00-5e-00-53-1a", "0000.5e00.531a", "5e00531a", "53-1a"]) {
+      expect(finds(query), query).toBe(true);
+    }
+    expect(finds("00-00-5e-00-53-1b")).toBe(false);
+  });
+
+  it("doesn't take the start of an IPv4 address for a MAC address", () => {
+    expect(matchesAddress("10.0.0", ["192.0.2.1"], ["10:00:5e:00:53:01"])).toBe(false);
   });
 });

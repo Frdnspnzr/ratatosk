@@ -5,20 +5,20 @@ import {
   Checkbox,
   Code,
   Group,
-  Input,
   PasswordInput,
-  SegmentedControl,
   Stack,
   Text,
   TextInput,
 } from "@mantine/core";
+import { IconArrowLeft } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { useState } from "react";
 import { api } from "../api.ts";
 import { formatDate } from "../format.ts";
+import { INTEGRATIONS } from "../integrations.tsx";
 import { send, useChange, useWorkspaceId } from "../inventory.ts";
-import { options, SOURCE_KIND_LABELS } from "../labels.ts";
+import { SOURCE_KIND_LABELS } from "../labels.ts";
 import { ErrorAlert, FormModal } from "./ui.tsx";
 
 const listEndpoint = api.workspaces[":workspaceId"].sources.$get;
@@ -28,43 +28,28 @@ type Certificate = InferResponseType<
   200
 >;
 
-const FIELDS = {
-  proxmox: {
-    url: "https://pve.example.com:8006",
-    username: "API token ID",
-    usernamePlaceholder: "ratatosk@pve!read",
-    secret: "Token secret",
-  },
-  adguard: {
-    url: "http://adguard.example.com",
-    username: "User name",
-    usernamePlaceholder: "",
-    secret: "Password",
-  },
-  // The API key says which project; there is no user.
-  healthchecks: {
-    url: "https://healthchecks.io",
-    username: "",
-    usernamePlaceholder: "",
-    secret: "API key (read-only)",
-  },
-  // One fixed service: only its token is asked for.
-  hetzner: { url: "", username: "", usernamePlaceholder: "", secret: "API token" },
-} as const;
-
-export function SourceModal({ source, onClose }: { source?: Source; onClose: () => void }) {
+/** The settings of one integration: for a new source, or for one that exists. */
+export function SourceModal({
+  kind,
+  source,
+  onBack,
+  onClose,
+}: {
+  kind: Source["kind"];
+  source?: Source;
+  /** Back to choosing the integration. */
+  onBack?: () => void;
+  onClose: () => void;
+}) {
+  const { hint, address, username: user, secret: credential } = INTEGRATIONS[kind];
   const workspaceId = useWorkspaceId();
-  const [kind, setKind] = useState<Source["kind"]>(source?.kind ?? "proxmox");
   const [name, setName] = useState(source?.name ?? "");
-  const [url, setUrl] = useState(source?.url ?? "");
+  const [url, setUrl] = useState(source?.url ?? address?.initial ?? "");
   const [username, setUsername] = useState(source?.username ?? "");
   const [secret, setSecret] = useState("");
   const [fingerprint, setFingerprint] = useState(source?.fingerprint ?? null);
-  const fields = FIELDS[kind];
   const sources = api.workspaces[":workspaceId"].sources;
-  const fixed = kind === "hetzner";
-  const keyOnly = kind === "healthchecks";
-  const json = { kind, name, url: fixed ? undefined : url, username, secret, fingerprint };
+  const json = { kind, name, url: address ? url : undefined, username, secret, fingerprint };
 
   const check = useMutation({
     mutationFn: () =>
@@ -98,48 +83,25 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
 
   return (
     <FormModal
-      title={source ? `Edit ${source.name}` : "Add a source"}
+      title={source ? `Edit ${source.name}` : `Add ${SOURCE_KIND_LABELS[kind]}`}
       onClose={onClose}
       onSubmit={() => save.mutate(undefined)}
       saving={save}
       size="lg"
     >
-      {!source && (
-        <Input.Wrapper label="Kind">
-          <SegmentedControl
-            fullWidth
-            data={options(SOURCE_KIND_LABELS)}
-            value={kind}
-            onChange={(value) => {
-              setKind(value as Source["kind"]);
-              // The hosted service is the usual one; a self-hosted address replaces it.
-              changeUrl(value === "healthchecks" ? FIELDS.healthchecks.url : "");
-              test.reset();
-            }}
-          />
-        </Input.Wrapper>
+      {onBack && (
+        <Button
+          size="compact-sm"
+          variant="subtle"
+          color="gray"
+          leftSection={<IconArrowLeft size={14} />}
+          style={{ alignSelf: "flex-start" }}
+          onClick={onBack}
+        >
+          All integrations
+        </Button>
       )}
-      {kind === "proxmox" ? (
-        <Text size="sm" c="dimmed">
-          Create an API token that can only read: give a user and its token the role{" "}
-          <Code>PVEAuditor</Code> on the path <Code>/</Code>.
-        </Text>
-      ) : fixed ? (
-        <Text size="sm" c="dimmed">
-          In the project, under Security, create an API token with the permission <Code>Read</Code>.
-          It covers one project; add a source for each.
-        </Text>
-      ) : keyOnly ? (
-        <Text size="sm" c="dimmed">
-          In the project, under Settings, create a read-only API key. It covers one project; add a
-          source for each.
-        </Text>
-      ) : (
-        <Alert color="warning">
-          AdGuard Home has no read-only accounts. Ratatosk stores a full login, encrypted, although
-          it only reads.
-        </Alert>
-      )}
+      {hint}
       <TextInput
         label="Name"
         required
@@ -147,40 +109,42 @@ export function SourceModal({ source, onClose }: { source?: Source; onClose: () 
         value={name}
         onChange={(e) => setName(e.currentTarget.value)}
       />
-      {!fixed && (
+      {address && (
         <TextInput
           label="Address"
           required
-          placeholder={fields.url}
+          placeholder={address.placeholder}
           value={url}
           onChange={(e) => changeUrl(e.currentTarget.value)}
         />
       )}
-      {!fixed && url.startsWith("http:") && (
+      {address && url.startsWith("http:") && (
         <Text size="sm" c="warning">
-          Without https, the {keyOnly ? "key" : "password"} crosses your network unencrypted.
+          Without https, the credential crosses your network unencrypted.
         </Text>
       )}
-      {!fixed && !keyOnly && (
+      {user && (
         <TextInput
-          label={fields.username}
+          label={user.label}
           required
-          placeholder={fields.usernamePlaceholder}
+          placeholder={user.placeholder}
           value={username}
           onChange={(e) => setUsername(e.currentTarget.value)}
         />
       )}
       <PasswordInput
-        label={fields.secret}
+        label={credential}
         description={
-          source ? `Empty keeps the stored one${fixed ? "" : ", for the same address"}` : undefined
+          source
+            ? `Empty keeps the stored one${address ? ", for the same address" : ""}`
+            : undefined
         }
         required={!source}
         autoComplete="off"
         value={secret}
         onChange={(e) => setSecret(e.currentTarget.value)}
       />
-      {!fixed && url.startsWith("https:") && (
+      {address && url.startsWith("https:") && (
         <Stack gap="xs" align="flex-start">
           <Button
             size="xs"

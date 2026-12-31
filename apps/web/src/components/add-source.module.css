@@ -1,0 +1,21 @@
+/* As high for one match as for many, so the dialog doesn't jump while typing. */
+.options {
+  height: min(26rem, 55dvh);
+  overflow-y: auto;
+}
+
+.icon {
+  flex: none;
+  color: var(--mantine-color-dark-1);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The strong violet of a selected option would hide the description. */
+.option[data-combobox-selected] {
+  background-color: var(--mantine-color-iris-9);
+  color: var(--mantine-color-dark-0);
+}

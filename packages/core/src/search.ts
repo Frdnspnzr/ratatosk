@@ -35,3 +35,11 @@ export function searchEntries<T extends SearchEntry>(entries: readonly T[], quer
     .sort((a, b) => a.value - b.value)
     .map(({ entry }) => entry);
 }
+
+/** Whether a text contains every word that was typed, in any order. */
+export function matchesWords(query: string, text: string): boolean {
+  const searched = plain(text);
+  return plain(query)
+    .split(/\s+/)
+    .every((word) => searched.includes(word));
+}
