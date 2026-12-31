@@ -1,5 +1,5 @@
 /** Reading sources and keeping what they say: once a minute, after saving and on request. */
-import { METRICS, type ReadObject, reachable } from "@ratatosk/core";
+import { isIpv6, METRICS, type ReadObject, reachable, type SourceNic } from "@ratatosk/core";
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { devices, sourceObjects, sources, storages } from "../db/schema.ts";
@@ -73,6 +73,15 @@ export async function applyPlacement(tx: Tx, workspaceId: string) {
   }
 }
 
+/** The network cards of an object; addresses that couldn't be asked this time stay as they were. */
+const mergeNics = (nics: readonly SourceNic[], before: readonly SourceNic[] = []): SourceNic[] =>
+  nics.map(({ incomplete, ...nic }) => {
+    if (!incomplete) return nic;
+    const known = before.find((b) => b.mac === nic.mac && b.name === nic.name)?.addresses ?? [];
+    const missing = known.filter((a) => !nic.addresses.some((b) => isIpv6(a) === isIpv6(b)));
+    return { ...nic, addresses: [...nic.addresses, ...missing] };
+  });
+
 async function storeObjects(
   tx: Tx,
   source: { id: string; workspaceId: string },
@@ -81,8 +90,9 @@ async function storeObjects(
 ) {
   const known = await tx.select().from(sourceObjects).where(eq(sourceObjects.sourceId, source.id));
   const byId = new Map(known.map((row) => [row.externalId, row]));
-  for (const { externalId, partial, data, ...object } of read) {
+  for (const { externalId, partial, data: found, ...object } of read) {
     const before = byId.get(externalId);
+    const data = found.nics ? { ...found, nics: mergeNics(found.nics, before?.data.nics) } : found;
     byId.delete(externalId);
     const seen = { ...object, lastSeenAt: now, goneAt: null };
     if (before) {

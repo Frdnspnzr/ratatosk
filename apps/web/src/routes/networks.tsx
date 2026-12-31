@@ -250,7 +250,7 @@ function Details({ inventory, network }: { inventory: Inventory; network: Networ
                         )}
                       </Group>
                     </Table.Td>
-                    <Table.Td>{address ? METHOD_LABELS[address.method] : "–"}</Table.Td>
+                    <Table.Td>{address?.method ? METHOD_LABELS[address.method] : "–"}</Table.Td>
                     <Table.Td>
                       <Text size="sm" ff="monospace" c="dimmed">
                         {entry.mac ?? "–"}

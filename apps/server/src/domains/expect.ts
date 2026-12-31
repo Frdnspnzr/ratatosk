@@ -1,5 +1,5 @@
 /** Where each domain should point right now, from what is documented (ADR 0113). */
-import type { ExpectedTarget } from "@ratatosk/core";
+import type { ExpectedTarget, NetworkKind } from "@ratatosk/core";
 import type { domains } from "../db/schema.ts";
 import { type SourceObject, shownAddresses } from "../sources/objects.ts";
 
@@ -17,7 +17,7 @@ export interface Documented {
     mac: string | null;
     addresses: readonly { address: string; method: "static" | "dhcp" }[];
   }[];
-  networks: readonly { id: string; ranges: readonly string[] }[];
+  networks: readonly { id: string; kind: NetworkKind; ranges: readonly string[] }[];
   objects: readonly SourceObject[];
 }
 
@@ -46,10 +46,14 @@ export function expectedTarget(
   const addresses = interfaces
     .filter((entry) => entry.deviceId === device.id)
     .flatMap((entry) =>
-      shownAddresses(entry, networks.find((n) => n.id === entry.networkId)?.ranges ?? [], objects),
+      shownAddresses(
+        entry,
+        networks.find((n) => n.id === entry.networkId),
+        objects,
+      ),
     )
     .flatMap((a) => (a.gone ? [] : a.address));
   return addresses.length > 0
-    ? { addresses: [...new Set(addresses)] }
+    ? { addresses: [...new Set(addresses)], device: device.name }
     : { missing: `${device.name} has no address.` };
 }

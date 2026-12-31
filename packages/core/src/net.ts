@@ -94,6 +94,23 @@ export function parseCidr(text: string): Cidr | null {
 
 export const formatCidr = (cidr: Cidr) => `${formatIp(cidr)}/${cidr.prefix}`;
 
+/** Whether what an interface has is a whole IPv6 range instead of one address (ADR 0114). */
+export const isAddressRange = (address: string) => address.includes("/");
+
+export const isIpv6 = (address: string) => address.includes(":");
+
+/**
+ * What an interface can have, in its canonical spelling: an address or an IPv6 range. An address
+ * with the size of its network, like `2001:db8::1/64`, is that address.
+ */
+export function normalizeInterfaceAddress(text: string): string | null {
+  if (!isAddressRange(text)) return normalizeIp(text);
+  const cidr = parseCidr(text);
+  const address = normalizeIp(text.split("/")[0] as string);
+  if (!cidr || !address || cidr.family !== 6) return null;
+  return cidr.prefix === 128 || address !== formatIp(cidr) ? address : formatCidr(cidr);
+}
+
 export function cidrContains(cidr: Cidr, ip: Ip): boolean {
   if (cidr.family !== ip.family) return false;
   const host = BigInt(BITS[cidr.family] - cidr.prefix);
@@ -109,10 +126,18 @@ export function inRanges(address: string, ranges: readonly string[]): boolean {
   });
 }
 
-/** Sorts addresses by number, IPv4 first; anything unreadable last. */
+/** Whether an address is one of these, or in a range among them. */
+export const isAmong = (address: string, entries: readonly string[]) =>
+  entries.some((entry) =>
+    isAddressRange(entry)
+      ? inRanges(address, [entry])
+      : (normalizeIp(entry) ?? entry) === (normalizeIp(address) ?? address),
+  );
+
+/** Sorts addresses by number, IPv4 first, ranges by where they start; anything unreadable last. */
 export function compareAddresses(a: string, b: string): number {
-  const x = parseIp(a);
-  const y = parseIp(b);
+  const x = parseIp(a.split("/")[0] as string);
+  const y = parseIp(b.split("/")[0] as string);
   if (!x || !y) return x ? -1 : y ? 1 : a.localeCompare(b);
   if (x.family !== y.family) return x.family - y.family;
   return x.value < y.value ? -1 : x.value > y.value ? 1 : 0;
@@ -121,7 +146,7 @@ export function compareAddresses(a: string, b: string): number {
 export interface NetworkAddresses {
   ranges: readonly string[];
   /** Every address in the network, with whoever has it. */
-  addresses: readonly { address: string; deviceId: string }[];
+  addresses: readonly { address: string; deviceId: string; delivered?: boolean | undefined }[];
 }
 
 export interface AddressWarning {
@@ -132,29 +157,34 @@ export interface AddressWarning {
 
 /**
  * What to point out in one network: addresses outside its ranges (only judged against ranges of
- * the same family; link-local ones are always fine) and addresses used twice.
+ * the same family; link-local ones are always fine, and what only a source says isn't a mistake
+ * someone made) and addresses used twice.
  */
 export function addressWarnings({ ranges, addresses }: NetworkAddresses): AddressWarning[] {
   const cidrs = ranges.flatMap((range) => parseCidr(range) ?? []);
   const uses = new Map<string, number>();
   for (const { address } of addresses) {
-    const key = normalizeIp(address) ?? address;
+    const key = normalizeInterfaceAddress(address) ?? address;
     uses.set(key, (uses.get(key) ?? 0) + 1);
   }
   const linkLocal = parseCidr("fe80::/10") as Cidr;
-  return addresses.flatMap((entry) => {
-    const ip = parseIp(entry.address);
+  return addresses.flatMap(({ address, deviceId, delivered }) => {
+    const range = isAddressRange(address) ? parseCidr(address) : null;
+    const ip = range ?? parseIp(address);
     const warnings: AddressWarning[] = [];
     if (!ip) return warnings;
     const sameFamily = cidrs.filter((cidr) => cidr.family === ip.family);
     if (
+      !delivered &&
       sameFamily.length > 0 &&
       !cidrContains(linkLocal, ip) &&
-      !sameFamily.some((cidr) => cidrContains(cidr, ip))
+      !sameFamily.some((cidr) => cidrContains(cidr, ip) && (!range || range.prefix >= cidr.prefix))
     ) {
-      warnings.push({ ...entry, kind: "outside" });
+      warnings.push({ address, deviceId, kind: "outside" });
     }
-    if ((uses.get(formatIp(ip)) ?? 0) > 1) warnings.push({ ...entry, kind: "duplicate" });
+    if ((uses.get(normalizeInterfaceAddress(address) ?? address) ?? 0) > 1) {
+      warnings.push({ address, deviceId, kind: "duplicate" });
+    }
     return warnings;
   });
 }

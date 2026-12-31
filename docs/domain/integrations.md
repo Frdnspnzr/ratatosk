@@ -41,11 +41,15 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
   them.
 - Leases are not assigned: a lease belongs to whoever has its MAC address. Its address is shown on
   that interface when the network covers it, computed on every read, so nothing entered changes.
+- IPv6 addresses of an assigned device are shown on the interface with the MAC address (for a rented
+  server, on the one in "Internet"), computed on every read too, so ones from SLAAC stay current
+  ([ADR 0114](../adr/0114-ipv6-on-interfaces.md)). While a machine is off or can't be asked, the last
+  known ones stay. IPv4 addresses are only taken over when a device is created.
 - An object that disappears is marked as gone and kept. Its device is Unknown.
 
 **Delivered and read-only:** where a virtual device runs (server, or cluster and current node), which
-cluster a node belongs to, the server a volume is attached to, sizes and usage of storage, and lease
-addresses. Name, notes, roles beyond what the object implies,
+cluster a node belongs to, the server a volume is attached to, sizes and usage of storage, lease
+addresses and IPv6 addresses. Name, notes, roles beyond what the object implies,
 hardware and services stay the user's.
 
 ## Status
@@ -78,6 +82,9 @@ The token ID is `ratatosk@pve!read`. `Sys.Audit` and `VM.Audit` are required.
 also need the QEMU guest agent; without it they are shown as unavailable. A token that can do more
 than read is accepted with a warning.
 
+A node's IPv6 address is the one set up in its network configuration next to the address it is known
+by; one from SLAAC isn't in there and has to be entered.
+
 ## AdGuard Home
 
 Its web address, user name and password. AdGuard Home has no read-only accounts, so a full login is
@@ -90,8 +97,8 @@ permission **Read**. No address is asked for; the token is only sent to `api.het
 `api.hetzner.com` (Storage Boxes).
 
 - A server becomes a hosted device. Its public IPv4 address goes into "Internet", its private
-  networks into provider networks (created if none covers the address). The public IPv6 network is
-  not entered.
+  networks into provider networks (created if none covers the address). Its public IPv6 network
+  (a `/64`) is shown there as a range: Hetzner doesn't say which of its addresses the server uses.
 - CPU is the share of all cores; network traffic is in bytes per second. Hetzner delivers neither
   memory nor disk usage, so they are shown as unavailable. Object Storage has no API (RAT-29).
 - A volume has a size but no usage. A Storage Box has both.

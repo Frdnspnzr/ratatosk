@@ -270,7 +270,7 @@ export function inventoryRoutes({
               ...entry,
               addresses: shownAddresses(
                 entry,
-                networkRows.find((n) => n.id === entry.networkId)?.ranges ?? [],
+                networkRows.find((n) => n.id === entry.networkId),
                 objects,
               ),
             })),

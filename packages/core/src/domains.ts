@@ -1,6 +1,6 @@
 /** Domains (GLOSSARY.md, ADR 0113): whether a name still points where it should. */
 import type { CheckState } from "./checks.ts";
-import { compareAddresses, normalizeIp } from "./net.ts";
+import { compareAddresses, isAmong } from "./net.ts";
 
 export const DOMAIN_INTERVAL_SECONDS = 300;
 /** Without a lookup for this long, a domain is Unknown. */
@@ -17,9 +17,12 @@ export interface DnsAnswer {
   cnames: string[];
 }
 
-/** Where a domain should point right now; `missing` says why that can't be told. */
+/**
+ * Where a domain should point right now: at any of the addresses or into the IPv6 ranges among them,
+ * which are those of `device` unless they were entered. `missing` says why that can't be told.
+ */
 export type ExpectedTarget =
-  { addresses: readonly string[] } | { cname: string } | { missing: string };
+  { addresses: readonly string[]; device?: string } | { cname: string } | { missing: string };
 
 export interface DomainLookup {
   found: DnsAnswer | null;
@@ -28,7 +31,8 @@ export interface DomainLookup {
   lookedUpAt: Date | null;
 }
 
-const list = (addresses: readonly string[]) => [...addresses].sort(compareAddresses).join(", ");
+const list = (addresses: readonly string[], separator = ", ") =>
+  [...addresses].sort(compareAddresses).join(separator);
 
 /**
  * Judged when it is read, not when it was looked up, so a service that moved changes the verdict at
@@ -59,9 +63,15 @@ export function judgeDomain(
     );
   }
   if (found.addresses.length === 0) return down("Has no address record");
-  const wanted = new Set(expected.addresses.map((a) => normalizeIp(a) ?? a));
-  const wrong = found.addresses.filter((a) => !wanted.has(normalizeIp(a) ?? a));
-  return wrong.length === 0
-    ? ok
-    : down(`Points at ${list(wrong)}, not at ${list(expected.addresses)}`);
+  const wrong = found.addresses.filter((a) => !isAmong(a, expected.addresses));
+  if (wrong.length === 0) return ok;
+  const { device } = expected;
+  if (device === undefined) {
+    return down(`Points at ${list(wrong)} instead of ${list(expected.addresses, " or ")}`);
+  }
+  return down(
+    wrong.length === 1
+      ? `Points at ${wrong[0]}, which is not a known address of ${device}`
+      : `Points at ${list(wrong)}, which are not known addresses of ${device}`,
+  );
 }

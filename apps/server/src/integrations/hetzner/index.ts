@@ -4,6 +4,7 @@
  */
 import {
   formatCidr,
+  normalizeInterfaceAddress,
   normalizeIp,
   normalizeMac,
   parseCidr,
@@ -37,7 +38,11 @@ const server = z.object({
   id,
   name: z.string(),
   status: z.string(),
-  public_net: z.object({ ipv4: z.object({ ip: z.string() }).nullable().optional() }),
+  public_net: z.object({
+    ipv4: z.object({ ip: z.string() }).nullish(),
+    /** A whole network, like `2001:db8:1::/64`. */
+    ipv6: z.object({ ip: z.string() }).nullish(),
+  }),
   private_net: z.array(
     z.object({ network: id, ip: z.string().optional(), mac_address: z.string().optional() }),
   ),
@@ -144,8 +149,12 @@ export async function readHetzner(access: SourceAccess): Promise<Reading> {
 
   async function readServer(entry: z.output<typeof server>): Promise<ReadObject> {
     const nics: SourceNic[] = [];
-    const publicIp = normalizeIp(entry.public_net.ipv4?.ip ?? "");
-    if (publicIp) nics.push({ name: "public", mac: null, addresses: [publicIp], internet: true });
+    const { ipv4, ipv6 } = entry.public_net;
+    const addresses = [
+      normalizeIp(ipv4?.ip ?? "") ?? [],
+      normalizeInterfaceAddress(ipv6?.ip ?? "") ?? [],
+    ].flat();
+    if (addresses.length > 0) nics.push({ name: "public", mac: null, addresses, internet: true });
     for (const attached of entry.private_net) {
       const net = networks.get(attached.network);
       const range = parseCidr(net?.ip_range ?? "");

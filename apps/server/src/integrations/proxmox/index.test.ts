@@ -64,6 +64,25 @@ describe("readProxmox", () => {
     expect(lost?.partial).toBe(true);
   });
 
+  it("delivers the IPv6 addresses of nodes and guests, without link-local ones", async () => {
+    const infrastructure = world();
+    Object.assign(infrastructure.nodes[0] as object, { ipv6: "2001:db8:1::8" });
+    Object.assign(infrastructure.guests[0] as object, { ipv6: "2001:db8:1::101" });
+    Object.assign(infrastructure.guests[1] as object, { ipv6: "2001:db8:1::102" });
+    const answer = fakeFetch(infrastructure);
+    const nicOf = async (name: string, fetch = answer) =>
+      (await read(fetch)).objects.find((o) => o.name === name)?.data.nics?.[0];
+    expect((await nicOf("pve1"))?.addresses).toEqual(["192.0.2.8", "2001:db8:1::8"]);
+    expect((await nicOf("apphost"))?.addresses).toEqual(["192.0.2.101", "2001:db8:1::101"]);
+    expect((await nicOf("dns"))?.addresses).toEqual(["192.0.2.102", "2001:db8:1::102"]);
+    const refused: typeof fetch = async (input, init) =>
+      String(input).endsWith("/network") ? new Response("", { status: 403 }) : answer(input, init);
+    expect(await nicOf("pve1", refused)).toMatchObject({
+      addresses: ["192.0.2.8"],
+      incomplete: true,
+    });
+  });
+
   it("sends only reading requests, with the token and no redirects", async () => {
     const fake = fakeFetch(world());
     const seen: (RequestInit | undefined)[] = [];
@@ -134,7 +153,7 @@ it("reads MAC addresses from network devices of both kinds", () => {
       netin: 1,
     }),
   ).toEqual([
-    { name: "net0", mac: "00:00:5e:00:53:01", addresses: [] },
-    { name: "eth1", mac: "00:00:5e:00:53:02", addresses: [] },
+    { name: "net0", mac: "00:00:5e:00:53:01", addresses: [], incomplete: true },
+    { name: "eth1", mac: "00:00:5e:00:53:02", addresses: [], incomplete: true },
   ]);
 });
