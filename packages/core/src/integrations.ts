@@ -35,7 +35,10 @@ export type ObjectState = "up" | "late" | "down" | "unknown";
 export interface SourceNic {
   name: string;
   mac: string | null;
+  /** IP addresses and IPv6 ranges. */
   addresses: string[];
+  /** Not every address could be asked this time; the ones known before stay. */
+  incomplete?: boolean;
   /** A private network at a provider, to create it if nothing covers the address yet. */
   network?: { name: string; range: string };
   /** The addresses are public ones, in the built-in network "Internet". */

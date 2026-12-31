@@ -593,12 +593,15 @@ function infrastructure(): FakeInfrastructure {
     permissions: ["Sys.Audit", "VM.Audit", "VM.GuestAgent.Audit", "Datastore.Audit"],
     cluster: "lab",
     nodes: [
-      { name: "pve1", ip: "192.0.2.8", online: true },
+      { name: "pve1", ip: "192.0.2.8", ipv6: "2001:db8:1::8", online: true },
       { name: "pve2", ip: "192.0.2.9", online: true },
     ],
     guests: [
       guest(101, "apphost", "qemu", "pve1", "10", 10, { cpu: 23, memory: 71, disk: 62 }),
-      guest(102, "media", "qemu", "pve2", "11", 11, { cpu: 4, memory: 38, disk: 86 }),
+      {
+        ...guest(102, "media", "qemu", "pve2", "11", 11, { cpu: 4, memory: 38, disk: 86 }),
+        ipv6: "2001:db8:1:0:200:5eff:fe00:5311",
+      },
       guest(103, "dns", "lxc", "pve1", "12", 12, { cpu: 1, memory: 22, disk: 18 }),
       guest(
         104,
@@ -625,6 +628,7 @@ function infrastructure(): FakeInfrastructure {
           name: "web1",
           status: "running",
           publicIp: "203.0.113.200",
+          publicIpv6: "2001:db8:2::/64",
           privateNets: [{ network: 1, ip: "203.0.113.20", mac: mac("71") }],
           cores: 2,
           cpu: 18,
@@ -656,7 +660,7 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     ],
     dns: {
       "photos.example.com": { addresses: ["192.0.2.10"], cnames: [] },
-      "www.example.org": { addresses: ["203.0.113.200"], cnames: [] },
+      "www.example.org": { addresses: ["203.0.113.200", "2001:db8:2::1"], cnames: [] },
       "nas.example.com": { addresses: ["192.0.2.5"], cnames: [] },
       // Left behind after a change of address.
       "vpn.example.com": { addresses: ["198.51.100.99"], cnames: [] },

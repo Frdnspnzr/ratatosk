@@ -8,7 +8,8 @@ import {
   resolveCheckConfig,
 } from "@ratatosk/core";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
-import { checks, interfaces, probes } from "../db/schema.ts";
+import { checks, probes } from "../db/schema.ts";
+import { loadTargets } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 /**
@@ -37,7 +38,7 @@ export async function checksFor(
         fallback?.id === probeId ? or(mine, isNull(checks.probeId)) : mine,
       ),
     );
-  const targets = await tx.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId));
+  const targets = await loadTargets(tx, workspaceId);
   const handedOut: ProbeCheck[] = [];
   for (const { id, intervalSeconds, config, deviceId, state, message } of rows) {
     const resolved = resolveCheckConfig(

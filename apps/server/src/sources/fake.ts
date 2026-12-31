@@ -10,6 +10,7 @@ export interface FakeGuest {
   status: "running" | "stopped";
   mac: string;
   address: string;
+  ipv6?: string;
   cpu: number;
   memory: number;
   disk: number;
@@ -18,7 +19,7 @@ export interface FakeGuest {
 export interface FakeInfrastructure {
   permissions: string[];
   cluster: string | null;
-  nodes: { name: string; ip: string; online: boolean }[];
+  nodes: { name: string; ip: string; ipv6?: string; online: boolean }[];
   guests: FakeGuest[];
   leases: { mac: string; ip: string; hostname: string; static: boolean }[];
   hetzner?: FakeHetzner;
@@ -32,6 +33,7 @@ export interface FakeHetzner {
     name: string;
     status: "running" | "off";
     publicIp: string;
+    publicIpv6?: string;
     privateNets: { network: number; ip: string; mac: string }[];
     cores: number;
     /** Percent of all cores together. */
@@ -70,7 +72,10 @@ function hetzner(world: FakeHetzner, path: string): Response {
         id: s.id,
         name: s.name,
         status: s.status,
-        public_net: { ipv4: { ip: s.publicIp } },
+        public_net: {
+          ipv4: { ip: s.publicIp },
+          ipv6: s.publicIpv6 ? { ip: s.publicIpv6 } : null,
+        },
         private_net: s.privateNets.map((n) => ({
           network: n.network,
           ip: n.ip,
@@ -151,17 +156,29 @@ function proxmox(world: FakeInfrastructure, path: string): unknown {
       })),
     ];
   }
+  const node = world.nodes.find((n) => path === `/nodes/${n.name}/network`);
+  if (node) return [{ iface: "vmbr0", address: node.ip, address6: node.ipv6 }, { iface: "eno1" }];
   const match = path.match(/^\/nodes\/[^/]+\/(qemu|lxc)\/(\d+)\/(.*)$/);
   const guest = world.guests.find((g) => g.vmid === Number(match?.[2]));
   if (!guest) return undefined;
-  const nic = { "hardware-address": guest.mac, "ip-addresses": [{ "ip-address": guest.address }] };
+  const nic = {
+    "hardware-address": guest.mac,
+    "ip-addresses": [guest.address, guest.ipv6 ?? "fe80::1"].map((ip) => ({ "ip-address": ip })),
+  };
   switch (match?.[3]) {
     case "config":
       return guest.type === "qemu"
         ? { net0: `virtio=${guest.mac.toUpperCase()},bridge=vmbr0` }
         : { net0: `name=eth0,bridge=vmbr0,hwaddr=${guest.mac.toUpperCase()},ip=dhcp` };
     case "interfaces":
-      return [{ name: "eth0", hwaddr: guest.mac, inet: `${guest.address}/24` }];
+      return [
+        {
+          name: "eth0",
+          hwaddr: guest.mac,
+          inet: `${guest.address}/24`,
+          inet6: guest.ipv6 && `${guest.ipv6}/64`,
+        },
+      ];
     case "agent/network-get-interfaces":
       return { result: [nic] };
     case "agent/get-fsinfo":

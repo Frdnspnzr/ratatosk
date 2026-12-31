@@ -44,6 +44,10 @@ Deleting a device removes its interfaces and connections. Deleting hardware only
 
 - Money is an integer in minor units with an ISO 4217 code (`priceMinor`, `currency`).
 - Addresses, ranges and MAC addresses are stored in their canonical spelling.
+- An interface has single addresses and IPv6 ranges (`2001:db8:1::/64`,
+  [ADR 0114](../adr/0114-ipv6-on-interfaces.md)). `2001:db8:1::1/64` is the address `2001:db8:1::1`;
+  IPv4 ranges are refused. Checks never take a range as their target.
+- What only a source says isn't judged against the network's ranges.
 
 ## Discovery
 

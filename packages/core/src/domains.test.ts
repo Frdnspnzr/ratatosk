@@ -16,11 +16,22 @@ describe("judgeDomain", () => {
   });
 
   it("is down when any address belongs to something else", () => {
-    expect(judgeDomain(target, looked(["192.0.2.10", "2001:db8::99"]), now)).toEqual({
+    const found = looked(["192.0.2.10", "2001:db8::99"]);
+    expect(judgeDomain({ ...target, device: "web" }, found, now)).toEqual({
       state: "down",
-      message: "Points at 2001:db8::99, not at 192.0.2.10, 2001:db8::10",
+      message: "Points at 2001:db8::99, which is not a known address of web",
+    });
+    expect(judgeDomain(target, found, now)).toEqual({
+      state: "down",
+      message: "Points at 2001:db8::99 instead of 192.0.2.10 or 2001:db8::10",
     });
     expect(judgeDomain(target, looked([]), now).state).toBe("down");
+  });
+
+  it("accepts any address in an IPv6 range of the target", () => {
+    const ranged = { addresses: ["192.0.2.10", "2001:db8:1::/64"] };
+    expect(judgeDomain(ranged, looked(["192.0.2.10", "2001:db8:1::1"]), now).state).toBe("ok");
+    expect(judgeDomain(ranged, looked(["2001:db8:2::1"]), now).state).toBe("down");
   });
 
   it("follows the chain of CNAMEs", () => {

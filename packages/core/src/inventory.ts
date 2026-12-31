@@ -31,12 +31,16 @@ export const ADDRESS_METHODS = ["static", "dhcp"] as const;
 export type AddressMethod = (typeof ADDRESS_METHODS)[number];
 
 export interface InterfaceAddress {
+  /** One address, or a whole IPv6 range like `2001:db8:1::/64` (ADR 0114). */
   address: string;
   method: AddressMethod;
 }
 
 /** An address as shown: entered by someone, delivered by a source, or both. */
-export interface ShownAddress extends InterfaceAddress {
+export interface ShownAddress {
+  address: string;
+  /** Null: the source doesn't say. */
+  method: AddressMethod | null;
   /** The source that delivers it. */
   source?: string;
   /** Only the source says so: it can't be changed here. */

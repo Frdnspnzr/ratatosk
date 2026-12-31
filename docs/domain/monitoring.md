@@ -73,8 +73,8 @@ A domain is a DNS name with one expectation ([ADR 0113](../adr/0113-domains-reso
 | addresses       | every address found is one of them                                 |
 | a CNAME         | the name is in the chain of CNAMEs                                 |
 
-A and AAAA records are compared. The target may have more addresses, so a missing AAAA record is
-fine; no address record at all is Down. Behind NAT, a public name points at the router, not at the
+A and AAAA records are compared; an address in an IPv6 range of the target belongs to it. The target
+may have more addresses (one in a VPN, for example), and a missing AAAA record is fine; no address record at all is Down. Behind NAT, a public name points at the router, not at the
 host: expect the router (with its public address in "Internet"), a fixed address or a CNAME.
 
 Domains are looked up every five minutes, after saving and on request, at `1.1.1.1` (then `9.9.9.9`)

@@ -20,6 +20,7 @@ import { changeWorkspace, conflict, notFound, refusals } from "../lib/domain.ts"
 import { findInWorkspace } from "../lib/find.ts";
 import { isUuid } from "../lib/uuid.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { loadTargets } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 
 const host = z.string().trim().refine(isCheckHost, "not a host name or IP address");
@@ -87,7 +88,7 @@ async function assertTarget(tx: Tx, workspaceId: string, input: z.output<typeof 
   if (ref) {
     const entry = await findInWorkspace(tx, interfaces, workspaceId, ref.interfaceId, "Interface");
     if (entry.deviceId !== input.deviceId) throw notFound("Interface");
-    const { missing } = resolveCheckConfig(input.config, [entry]);
+    const { missing } = resolveCheckConfig(input.config, await loadTargets(tx, workspaceId));
     if (missing) throw conflict("no_target", missing);
   }
   if (input.probeId) {

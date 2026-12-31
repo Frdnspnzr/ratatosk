@@ -1,4 +1,5 @@
 /** Checks (GLOSSARY.md, ADR 0108): what is asked, what comes back and when that counts. */
+import { isAddressRange, isIpv6 } from "./net.ts";
 
 export const CHECK_TYPES = ["ping", "tcp", "http"] as const;
 export type CheckType = (typeof CHECK_TYPES)[number];
@@ -50,8 +51,11 @@ export function interfaceRefOf(config: CheckConfig): InterfaceRef | null {
 }
 
 /** The address a check takes from an interface: IPv4 if there is one. */
-export const targetAddress = ({ addresses }: TargetInterface) =>
-  (addresses.find((a) => !a.address.includes(":")) ?? addresses[0])?.address;
+export function targetAddress({ addresses }: TargetInterface): string | undefined {
+  // A range names no single address to ask.
+  const single = addresses.filter((a) => !isAddressRange(a.address));
+  return (single.find((a) => !isIpv6(a.address)) ?? single[0])?.address;
+}
 
 /** Fills in what comes from an interface; `missing` says why that isn't possible. */
 export function resolveCheckConfig(

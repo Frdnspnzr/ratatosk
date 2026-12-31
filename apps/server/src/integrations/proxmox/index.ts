@@ -46,6 +46,10 @@ const lxcInterfaces = z.array(
     "ip-addresses": z.array(z.object({ "ip-address": z.string() })).optional(),
   }),
 );
+/** How a node's own network is set up; what it got by itself (SLAAC) isn't in there. */
+const nodeNetwork = z.array(
+  z.object({ address: z.string().optional(), address6: z.string().optional() }),
+);
 const agentInterfaces = z.object({
   result: z.array(
     z.object({
@@ -92,7 +96,8 @@ export function configuredNics(config: Record<string, unknown>): SourceNic[] {
       const mac = normalizeMac(text.match(/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}/i)?.[0] ?? "");
       if (!mac) return [];
       const name = cleanText(text.match(/(?:^|,)name=([^,]+)/)?.[1]) || key;
-      return [{ name, mac, addresses: [] }];
+      // Until the guest says which addresses it has.
+      return [{ name, mac, addresses: [], incomplete: true }];
     });
 }
 
@@ -155,13 +160,24 @@ export async function readProxmox(access: SourceAccess): Promise<Reading> {
     const up = node.status === "online";
     if (up) online.add(name);
     const [ip] = addresses([status.find((s) => s.type === "node" && s.name === name)?.ip]);
+    const nic: SourceNic = { name: "", mac: null, addresses: ip ? [ip] : [], incomplete: true };
+    if (ip && up) {
+      try {
+        const cards = await get(`/nodes/${encodeURIComponent(name)}/network`, nodeNetwork);
+        const own = cards.filter((c) => addresses([c.address, c.address6]).includes(ip));
+        nic.addresses = addresses([ip, ...own.map((c) => c.address6)]);
+        delete nic.incomplete;
+      } catch {
+        // A bonus, like the addresses of guests.
+      }
+    }
     objects.push({
       externalId: `node/${name}`,
       kind: "node",
       name: cleanText(name),
       state: up ? "up" : node.status === "offline" ? "down" : "unknown",
       data: {
-        nics: ip ? [{ name: "", mac: null, addresses: [ip] }] : [],
+        nics: ip ? [nic] : [],
         ...(up && {
           metrics: present({
             cpu: node.cpu === undefined ? undefined : node.cpu * 100,
@@ -215,7 +231,9 @@ export async function readProxmox(access: SourceAccess): Promise<Reading> {
 
     const assign = (mac: string | undefined, found: readonly (string | undefined)[]) => {
       const nic = object.data.nics?.find((n) => n.mac === normalizeMac(mac ?? ""));
-      if (nic) nic.addresses = addresses(found);
+      if (!nic) return;
+      nic.addresses = addresses(found);
+      delete nic.incomplete;
     };
     if (!vm) {
       try {

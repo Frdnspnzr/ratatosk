@@ -12,6 +12,10 @@ let lan: string;
 let down = false;
 let clock: Date;
 
+/** What `www.example.com` points at. */
+let records: string[] = [];
+const dns = async () => ({ addresses: records, cnames: [] });
+
 beforeAll(async () => {
   database = await createTestDatabase();
 });
@@ -51,7 +55,7 @@ beforeEach(async () => {
       throw new Error("not asked");
     },
   };
-  world = await createWorld(database, { deps: { connector, now: () => clock } });
+  world = await createWorld(database, { deps: { connector, dns, now: () => clock } });
   base = `/workspaces/${world.home}`;
   lan = (
     await json<{ id: string }>(
@@ -272,6 +276,96 @@ describe("objects", () => {
     if (guest) guest.status = "stopped";
     await world.owner.post(`${base}/sources/${id}/sync`);
     expect(await statusOf(vm.id)).toBe("down");
+  });
+});
+
+describe("IPv6 addresses", () => {
+  const of = async (name: string) =>
+    (await inventory()).devices.find((d) => d.name === name)?.interfaces[0];
+  const live = (address: string, source: string) => ({
+    address,
+    method: null,
+    source,
+    delivered: true,
+  });
+
+  it("of a virtual machine follow the source, and stay while it is off", async () => {
+    const guest = fake.guests[0] as FakeInfrastructure["guests"][number];
+    guest.ipv6 = "2001:db8:1::10";
+    const id = await addSource();
+    await createAll();
+    const v4 = { address: "192.0.2.10", method: "static" };
+    expect((await of("apphost"))?.addresses).toEqual([v4, live("2001:db8:1::10", "Lab")]);
+
+    guest.ipv6 = "2001:db8:2::10";
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await of("apphost"))?.addresses).toEqual([v4, live("2001:db8:2::10", "Lab")]);
+
+    guest.status = "stopped";
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await of("apphost"))?.addresses).toEqual([v4, live("2001:db8:2::10", "Lab")]);
+  });
+
+  it("are a target for checks where there is no other", async () => {
+    const guest = fake.guests[0] as FakeInfrastructure["guests"][number];
+    guest.address = "2001:db8:1::10";
+    await addSource();
+    const { device } = await createAll();
+    const vm = device("apphost");
+    const [entry] = vm.interfaces as unknown as { id: string }[];
+    const res = await world.owner.post(`${base}/checks`, {
+      deviceId: vm.id,
+      config: { type: "ping", host: { interfaceId: entry?.id, use: "address" } },
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it("of a rented server are a range that domains may point into", async () => {
+    fake.hetzner = {
+      networks: [],
+      servers: [
+        {
+          id: 1,
+          name: "web1",
+          status: "running",
+          publicIp: "203.0.113.20",
+          publicIpv6: "2001:db8:5::/64",
+          privateNets: [],
+          cores: 1,
+          cpu: 1,
+          in: 1,
+          out: 1,
+        },
+      ],
+      volumes: [],
+      storageBoxes: [],
+    };
+    await addSource({ kind: "hetzner", name: "Cloud", secret: "token" });
+    const { device } = await createAll();
+    expect((await of("web1"))?.addresses).toEqual([
+      { address: "203.0.113.20", method: "static" },
+      live("2001:db8:5::/64", "Cloud"),
+    ]);
+    const verdict = async () => {
+      const { domains } = await json<{ domains: { state: string; message: string }[] }>(
+        await world.owner.get(`${base}/inventory`),
+      );
+      return domains[0];
+    };
+    records = ["203.0.113.20", "2001:db8:5::1"];
+    const expectation = { type: "device", deviceId: device("web1").id };
+    const made = await world.owner.post(`${base}/domains`, {
+      name: "www.example.com",
+      expectation,
+    });
+    const { id } = await json<{ id: string }>(made);
+    expect(await verdict()).toMatchObject({ state: "ok" });
+    records = ["203.0.113.20", "2001:db8:6::1"];
+    await world.owner.post(`${base}/domains/${id}/lookup`);
+    expect(await verdict()).toMatchObject({
+      state: "down",
+      message: "Points at 2001:db8:6::1, which is not a known address of web1",
+    });
   });
 });
 

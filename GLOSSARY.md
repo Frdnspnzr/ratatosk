@@ -41,7 +41,8 @@ capacity is optional: a bucket has none.
 network, a VPN. The internet is a built-in network.
 
 **Interface**: a device's presence in exactly one network, with an optional MAC address and any
-number of IP addresses.
+number of IP addresses. An IPv6 address can also be a whole range that belongs to the device, like
+the `/64` a provider assigns to a server.
 
 **Wi-Fi**: a wireless access to a network, named by its SSID, broadcast by one or more access
 points. Devices join the Wi-Fi as a whole, not a certain access point.

@@ -543,9 +543,9 @@ function InterfaceRow({
               {address}
             </Text>
             <Text size="xs" c="dimmed">
-              {METHOD_LABELS[method]}
-              {source && ` · from ${source}`}
-              {gone && " · gone"}
+              {[method && METHOD_LABELS[method], source && `from ${source}`, gone && "gone"]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
             {warnings
               .filter((w) => w.address === address)

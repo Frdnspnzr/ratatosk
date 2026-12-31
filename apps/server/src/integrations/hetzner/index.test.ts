@@ -16,6 +16,7 @@ const world = (): FakeInfrastructure => ({
         name: "web1",
         status: "running",
         publicIp: "203.0.113.20",
+        publicIpv6: "2001:db8:1::/64",
         privateNets: [{ network: 7, ip: "198.51.100.2", mac: "86:00:00:00:00:01" }],
         cores: 4,
         cpu: 30,
@@ -55,7 +56,7 @@ describe("readHetzner", () => {
         metrics: { cpu: 30, network_in: 1000, network_out: 2000 },
         unavailable: { memory: "Hetzner doesn't say.", disk: "Hetzner doesn't say." },
         nics: [
-          { addresses: ["203.0.113.20"], internet: true },
+          { addresses: ["203.0.113.20", "2001:db8:1::/64"], internet: true },
           {
             mac: "86:00:00:00:00:01",
             addresses: ["198.51.100.2"],

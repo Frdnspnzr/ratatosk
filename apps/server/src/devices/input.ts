@@ -3,7 +3,7 @@ import {
   canBeGateway,
   DEVICE_FORMS,
   DEVICE_ROLES,
-  normalizeIp,
+  normalizeInterfaceAddress,
   normalizeMac,
 } from "@ratatosk/core";
 import { and, eq, ne } from "drizzle-orm";
@@ -120,9 +120,9 @@ export async function assertRolesFree(
 }
 
 const ipAddress = z.string().transform((value, context) => {
-  const ip = normalizeIp(value);
+  const ip = normalizeInterfaceAddress(value);
   if (ip) return ip;
-  context.addIssue({ code: "custom", message: "not an IP address" });
+  context.addIssue({ code: "custom", message: "not an IP address or IPv6 range" });
   return z.NEVER;
 });
 

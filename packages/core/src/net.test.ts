@@ -4,6 +4,7 @@ import {
   compareAddresses,
   inRanges,
   isPrivateMac,
+  normalizeInterfaceAddress,
   normalizeIp,
   normalizeMac,
   parseCidr,
@@ -23,6 +24,16 @@ describe("addresses", () => {
     }
     expect(parseCidr("192.0.2.0")).toBeNull();
     expect(parseCidr("192.0.2.0/33")).toBeNull();
+  });
+
+  it("takes an IPv6 range for an interface, and an address with its network's size as one", () => {
+    expect(normalizeInterfaceAddress("192.0.2.10")).toBe("192.0.2.10");
+    expect(normalizeInterfaceAddress("2001:DB8:1:0::/64")).toBe("2001:db8:1::/64");
+    expect(normalizeInterfaceAddress("2001:db8:1::1/64")).toBe("2001:db8:1::1");
+    expect(normalizeInterfaceAddress("2001:db8:1::1/128")).toBe("2001:db8:1::1");
+    for (const text of ["192.0.2.0/24", "2001:db8::/129", "2001:db8::/", "x/64"]) {
+      expect(normalizeInterfaceAddress(text), text).toBeNull();
+    }
   });
 
   it("knows what a range contains", () => {
@@ -54,6 +65,29 @@ describe("addresses", () => {
       { address: "192.0.2.10", deviceId: "a", kind: "duplicate" },
       { address: "192.0.2.10", deviceId: "b", kind: "duplicate" },
       { address: "198.51.100.1", deviceId: "c", kind: "outside" },
+    ]);
+  });
+});
+
+describe("IPv6 ranges on interfaces", () => {
+  const warnings = (address: string, delivered?: boolean) =>
+    addressWarnings({
+      ranges: ["2001:db8:1::/64"],
+      addresses: [{ address, deviceId: "a", delivered }],
+    }).map((w) => w.kind);
+
+  it("have to be in the network as a whole", () => {
+    expect(warnings("2001:db8:1::/80")).toEqual([]);
+    expect(warnings("2001:db8:1::/48")).toEqual(["outside"]);
+    expect(warnings("2001:db8:2::/64")).toEqual(["outside"]);
+  });
+
+  it("aren't judged when a source delivers them, and are sorted by their start", () => {
+    expect(warnings("2001:db8:2::1", true)).toEqual([]);
+    expect(["2001:db8:2::/64", "2001:db8:3::1", "192.0.2.1"].sort(compareAddresses)).toEqual([
+      "192.0.2.1",
+      "2001:db8:2::/64",
+      "2001:db8:3::1",
     ]);
   });
 });

@@ -97,7 +97,7 @@ describe("domains", () => {
     expect(moved.status).toBe(204);
     expect((await domains())[0]).toMatchObject({
       state: "down",
-      message: "Points at 192.0.2.10, not at 192.0.2.11",
+      message: "Points at 192.0.2.10, which is not a known address of spare",
     });
     expect(await statusOf(id)).toBe("down");
   });

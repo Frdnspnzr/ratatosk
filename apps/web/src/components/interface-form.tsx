@@ -47,11 +47,10 @@ export function InterfaceModal({
   const [addresses, setAddresses] = useState(
     // What only a source says isn't entered here, and so isn't saved either.
     (
-      entry?.addresses.filter((a) => !a.delivered) ?? [{ address: "", method: "static" as const }]
-    ).map((a) => ({
-      ...a,
-      key: crypto.randomUUID(),
-    })),
+      entry?.addresses.flatMap(({ address, method, delivered }) =>
+        method && !delivered ? { address, method } : [],
+      ) ?? [{ address: "", method: "static" as const }]
+    ).map((a) => ({ ...a, key: crypto.randomUUID() })),
   );
   const network = inventory.networks.find((n) => n.id === networkId);
   const wifis = inventory.wifis.filter((w) => w.networkId === networkId);
@@ -126,7 +125,10 @@ export function InterfaceModal({
         value={hostname}
         onChange={(e) => setHostname(e.currentTarget.value)}
       />
-      <Input.Wrapper label="Addresses">
+      <Input.Wrapper
+        label="Addresses"
+        description="IPv4 or IPv6, or a whole IPv6 range like 2001:db8:1::/64"
+      >
         <Stack gap="xs">
           {addresses.map((row, index) => (
             <Group key={row.key} gap="xs" wrap="nowrap">

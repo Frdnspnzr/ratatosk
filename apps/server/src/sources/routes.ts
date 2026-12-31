@@ -4,6 +4,7 @@ import {
   curve,
   HISTORY_RANGES,
   inRanges,
+  isIpv6,
   METRICS,
   macsOf,
   normalizeMac,
@@ -497,9 +498,11 @@ async function networkOf(tx: Tx, workspaceId: string, ip: string | undefined) {
     .orderBy(asc(networks.createdAt), asc(networks.id));
   const lans = all.filter((n) => n.kind === "lan");
   if (!ip) return lans.length === 1 ? lans[0] : undefined;
-  return [...lans, ...all.filter((n) => n.kind !== "lan" && n.kind !== "internet")].find((n) =>
-    inRanges(ip, n.ranges),
+  const covering = [...lans, ...all.filter((n) => n.kind !== "lan" && n.kind !== "internet")].find(
+    (n) => inRanges(ip, n.ranges),
   );
+  // Few enter the IPv6 range of their LAN, so not being covered says little.
+  return covering ?? (isIpv6(ip) && lans.length === 1 ? lans[0] : undefined);
 }
 
 const macTaken = async (tx: Tx, workspaceId: string, mac: string) =>
@@ -603,7 +606,8 @@ async function createFrom(
       name: nic.name.slice(0, 64),
       mac: nic.mac,
       addresses: nic.addresses
-        .filter((ip) => inRanges(ip, network.ranges))
+        // The IPv6 addresses of a known card are delivered on every read (`shownAddresses`).
+        .filter((ip) => inRanges(ip, network.ranges) && !(nic.mac && isIpv6(ip)))
         .map((ip) => ({
           address: ip,
           method: all.some((o) => o.data.lease?.address === ip && !o.data.lease.static)
@@ -683,7 +687,9 @@ async function addServerInterfaces(tx: Tx, object: SourceObject, deviceId: strin
       networkId,
       name: nic.name.slice(0, 64),
       mac: nic.mac,
-      addresses: nic.addresses.map((address) => ({ address, method: "static" as const })),
+      addresses: nic.addresses
+        .filter((address) => !isIpv6(address))
+        .map((address) => ({ address, method: "static" as const })),
     });
   }
 }
