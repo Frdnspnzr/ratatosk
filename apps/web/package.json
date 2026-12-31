@@ -25,7 +25,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.15.5",
     "@xyflow/react": "^13.1.0",
-    "hono": "^4.13.19",
+    "hono": "^5.0.5",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
