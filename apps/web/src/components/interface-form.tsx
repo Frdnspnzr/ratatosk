@@ -6,6 +6,7 @@ import {
   Input,
   Select,
   Stack,
+  Text,
   TextInput,
 } from "@mantine/core";
 import { canBeGateway } from "@ratatosk/core";
@@ -52,6 +53,8 @@ export function InterfaceModal({
       ) ?? [{ address: "", method: "static" as const }]
     ).map((a) => ({ ...a, key: crypto.randomUUID() })),
   );
+  const said = entry?.addresses.filter((a) => a.delivered) ?? [];
+  const delivered = entry?.delivered;
   const network = inventory.networks.find((n) => n.id === networkId);
   const wifis = inventory.wifis.filter((w) => w.networkId === networkId);
 
@@ -91,6 +94,8 @@ export function InterfaceModal({
     >
       <Select
         label="Network"
+        description={delivered?.by === "network" && `Comes from ${delivered.source}.`}
+        disabled={delivered?.by === "network"}
         required
         allowDeselect={false}
         data={inventory.networks.map((n) => ({ value: n.id, label: n.name }))}
@@ -116,6 +121,7 @@ export function InterfaceModal({
         />
         <TextInput
           label="MAC address"
+          disabled={delivered?.by === "mac"}
           value={mac}
           onChange={(e) => setMac(e.currentTarget.value)}
         />
@@ -129,7 +135,18 @@ export function InterfaceModal({
         label="Addresses"
         description="IPv4 or IPv6, or a whole IPv6 range like 2001:db8:1::/64"
       >
-        <Stack gap="xs">
+        <Stack gap="xs" mt={4}>
+          {said.map(({ address, source, gone }) => (
+            <Group key={address} gap="xs">
+              <Text size="sm" ff="monospace">
+                {address}
+              </Text>
+              <Text size="xs" c="dimmed">
+                from {source}
+                {gone && " · gone"}
+              </Text>
+            </Group>
+          ))}
           {addresses.map((row, index) => (
             <Group key={row.key} gap="xs" wrap="nowrap">
               <TextInput

@@ -18,13 +18,14 @@ import { assertDeviceLinks, deviceName, deviceRoles } from "../devices/input.ts"
 import { changeWorkspace, conflict, notFound, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import { jsonBody } from "../lib/validate.ts";
+import { loadInterfaces } from "../sources/interfaces.ts";
 import { leaseHostnames, loadObjects } from "../sources/objects.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { expireScans, requestScans } from "./scans.ts";
 import { macVendor } from "./vendor.ts";
 
 type HostRow = typeof discoveredHosts.$inferSelect;
-type InterfaceRow = typeof interfaces.$inferSelect;
+type InterfaceRow = Awaited<ReturnType<typeof loadInterfaces>>[number];
 
 /**
  * The device a found host already is: the one it was made into or assigned to, or one with its
@@ -148,7 +149,7 @@ export function discoveryRoutes({
         .select()
         .from(discoveredHosts)
         .where(eq(discoveredHosts.workspaceId, workspaceId));
-      const all = await db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId));
+      const all = await loadInterfaces(db as unknown as Tx, workspaceId);
       const names = leaseHostnames(await loadObjects(db as unknown as Tx, workspaceId));
       return c.json({
         probes: probeRows.map((probe) => ({

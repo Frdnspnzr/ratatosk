@@ -3,8 +3,6 @@ import {
   compareAddresses,
   curve,
   HISTORY_RANGES,
-  inRanges,
-  isIpv6,
   METRICS,
   macsOf,
   normalizeMac,
@@ -39,6 +37,7 @@ import { jsonBody, queryParams } from "../lib/validate.ts";
 import { refreshStatuses } from "../monitoring/status.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { readSource, type SourceConnector } from "./connect.ts";
+import { applyInterfaces, keepAddresses, networkFor } from "./interfaces.ts";
 import { measurements } from "./metrics.ts";
 import {
   assignedTo,
@@ -244,7 +243,10 @@ export function sourceRoutes({
     .delete("/:workspaceId/sources/:sourceId", requireWorkspaceRole("owner"), async (c) => {
       const workspaceId = c.get("workspace").id;
       const { id } = await find(workspaceId, c.req.param("sourceId"));
-      await changeWorkspace(db, workspaceId, (tx) => tx.delete(sources).where(eq(sources.id, id)));
+      await changeWorkspace(db, workspaceId, async (tx) => {
+        await keepAddresses(tx, workspaceId, (object) => object.sourceId === id);
+        await tx.delete(sources).where(eq(sources.id, id));
+      });
       await refreshStatuses(db, workspaceId, now());
       return c.body(null, 204);
     })
@@ -343,8 +345,9 @@ export function sourceRoutes({
           await assertDeviceLinks(tx, workspaceId, { locationId, hardwareId: null });
           const all = await loadObjects(tx, workspaceId);
           const wanted = findObjects(all, ids);
-          for (const object of wanted) await createFrom(tx, object, all, locationId);
+          for (const object of wanted) await createFrom(tx, object, locationId);
           await applyPlacement(tx, workspaceId);
+          await applyInterfaces(tx, workspaceId);
         });
         await refreshStatuses(db, workspaceId, now());
         return c.body(null, 204);
@@ -368,9 +371,13 @@ export function sourceRoutes({
           for (const { id, targetId } of assignments) {
             const all = await loadObjects(tx, workspaceId);
             const [object] = findObjects(all, [id]);
+            if (object?.deviceId && object.deviceId !== targetId) {
+              await keepAddresses(tx, workspaceId, (o) => o.id === id);
+            }
             await assign(tx, object as SourceObject, all, targetId);
           }
           await applyPlacement(tx, workspaceId);
+          await applyInterfaces(tx, workspaceId);
         });
         await refreshStatuses(db, workspaceId, now());
         return c.body(null, 204);
@@ -489,22 +496,6 @@ export function sourceRoutes({
   }
 }
 
-/** The network for an address, a LAN first; without an address, the only LAN. */
-async function networkOf(tx: Tx, workspaceId: string, ip: string | undefined) {
-  const all = await tx
-    .select()
-    .from(networks)
-    .where(eq(networks.workspaceId, workspaceId))
-    .orderBy(asc(networks.createdAt), asc(networks.id));
-  const lans = all.filter((n) => n.kind === "lan");
-  if (!ip) return lans.length === 1 ? lans[0] : undefined;
-  const covering = [...lans, ...all.filter((n) => n.kind !== "lan" && n.kind !== "internet")].find(
-    (n) => inRanges(ip, n.ranges),
-  );
-  // Few enter the IPv6 range of their LAN, so not being covered says little.
-  return covering ?? (isIpv6(ip) && lans.length === 1 ? lans[0] : undefined);
-}
-
 const macTaken = async (tx: Tx, workspaceId: string, mac: string) =>
   (
     await tx
@@ -521,7 +512,8 @@ async function addLease(tx: Tx, object: SourceObject, deviceId: string) {
   if (await macTaken(tx, workspaceId, lease.mac)) {
     throw conflict("already_known", `${object.name} belongs to a device already.`);
   }
-  const network = await networkOf(tx, workspaceId, lease.address);
+  const all = await tx.select().from(networks).where(eq(networks.workspaceId, workspaceId));
+  const network = networkFor(all, lease.address);
   if (!network) {
     throw conflict("no_network", `No network covers ${lease.address}. Create one first.`);
   }
@@ -541,12 +533,7 @@ async function addLease(tx: Tx, object: SourceObject, deviceId: string) {
   });
 }
 
-async function createFrom(
-  tx: Tx,
-  object: SourceObject,
-  all: readonly SourceObject[],
-  locationId: string | null,
-) {
+async function createFrom(tx: Tx, object: SourceObject, locationId: string | null) {
   const { workspaceId, kind } = object;
   if (kind === "healthcheck") {
     throw conflict("not_creatable", "A check is assigned to a service that exists.");
@@ -594,28 +581,6 @@ async function createFrom(
     await addLease(tx, object, deviceId);
     return;
   }
-  if (kind === "server") await addServerInterfaces(tx, object, deviceId);
-  for (const nic of kind === "server" ? [] : (object.data.nics ?? [])) {
-    if (nic.mac && (await macTaken(tx, workspaceId, nic.mac))) continue;
-    const network = await networkOf(tx, workspaceId, [...nic.addresses].sort(compareAddresses)[0]);
-    if (!network) continue;
-    await tx.insert(interfaces).values({
-      workspaceId,
-      deviceId,
-      networkId: network.id,
-      name: nic.name.slice(0, 64),
-      mac: nic.mac,
-      addresses: nic.addresses
-        // The IPv6 addresses of a known card are delivered on every read (`shownAddresses`).
-        .filter((ip) => inRanges(ip, network.ranges) && !(nic.mac && isIpv6(ip)))
-        .map((ip) => ({
-          address: ip,
-          method: all.some((o) => o.data.lease?.address === ip && !o.data.lease.static)
-            ? ("dhcp" as const)
-            : ("static" as const),
-        })),
-    });
-  }
   await tx
     .update(sourceObjects)
     .set({ deviceId, ignored: false })
@@ -640,57 +605,6 @@ function assertFree(
       "already_assigned",
       `${target.name} has an object of ${object.source.name} already.`,
     );
-  }
-}
-
-/**
- * The interfaces of a rented server, as far as the device has none in that network yet: its public
- * address in "Internet", and its private networks, which are created if nothing covers them.
- */
-async function addServerInterfaces(tx: Tx, object: SourceObject, deviceId: string) {
-  const { workspaceId } = object;
-  for (const nic of object.data.nics ?? []) {
-    if (nic.mac && (await macTaken(tx, workspaceId, nic.mac))) continue;
-    const [ip] = nic.addresses;
-    let network = nic.internet
-      ? (
-          await tx
-            .select()
-            .from(networks)
-            .where(and(eq(networks.workspaceId, workspaceId), eq(networks.kind, "internet")))
-        )[0]
-      : await networkOf(tx, workspaceId, ip);
-    if (!network && nic.network) {
-      [network] = await tx
-        .insert(networks)
-        .values({
-          workspaceId,
-          name: nic.network.name.slice(0, 100),
-          kind: "provider",
-          ranges: [nic.network.range],
-        })
-        .returning();
-    }
-    if (!network) continue;
-    const networkId = network.id;
-    const own = await tx.select().from(interfaces).where(eq(interfaces.deviceId, deviceId));
-    const same = own.find((e) => e.networkId === networkId);
-    if (same) {
-      if (nic.mac && !same.mac) {
-        await tx.update(interfaces).set({ mac: nic.mac }).where(eq(interfaces.id, same.id));
-      }
-      continue;
-    }
-    await tx.insert(interfaces).values({
-      workspaceId,
-      deviceId,
-      networkId,
-      name: nic.name.slice(0, 64),
-      mac: nic.mac,
-      addresses: nic.addresses
-        .filter((address) => !isIpv6(address))
-        .map((address) => ({ address, method: "static" as const })),
-    });
   }
 }
 
@@ -750,7 +664,6 @@ async function assign(
   }
   if (kind === "server") {
     await tx.update(devices).set({ form: "hosted" }).where(eq(devices.id, device.id));
-    await addServerInterfaces(tx, object, device.id);
   }
   await set({ deviceId: device.id });
   await tx.update(sourceObjects).set({ ignored: false }).where(eq(sourceObjects.id, object.id));

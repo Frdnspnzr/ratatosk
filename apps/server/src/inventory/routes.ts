@@ -40,6 +40,7 @@ import { monitoringRoutes } from "../monitoring/routes.ts";
 import { networkRoutes } from "../networks/routes.ts";
 import { serviceRoutes } from "../services/routes.ts";
 import type { SourceConnector } from "../sources/connect.ts";
+import { deliveredInterface, shownAddresses } from "../sources/interfaces.ts";
 import {
   assignedTo,
   deliveredAttachment,
@@ -51,7 +52,6 @@ import {
   loadObjects,
   loadSettings,
   serviceFindings,
-  shownAddresses,
   storageFindings,
 } from "../sources/objects.ts";
 import { sourceRoutes } from "../sources/routes.ts";
@@ -268,11 +268,9 @@ export function inventoryRoutes({
             .filter((entry) => entry.deviceId === device.id)
             .map((entry) => ({
               ...entry,
-              addresses: shownAddresses(
-                entry,
-                networkRows.find((n) => n.id === entry.networkId),
-                objects,
-              ),
+              /** The source that has this interface, and what it knows it by. */
+              delivered: deliveredInterface(entry, documented),
+              addresses: shownAddresses(entry, documented),
             })),
           sources: sourcesOf(device.id),
           /** What sources find wrong with it. */

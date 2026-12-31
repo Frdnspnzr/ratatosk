@@ -571,7 +571,8 @@ function InterfaceRow({
           >
             Edit
           </Button>
-          <DeleteButton what={label} deletion={removal} />
+          {/* The source would add it again. */}
+          {!entry.delivered && <DeleteButton what={label} deletion={removal} />}
         </Group>
       )}
       {editing && (

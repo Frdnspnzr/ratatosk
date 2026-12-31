@@ -37,19 +37,19 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 - An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
   storage), at most one per source and target. A Healthchecks check is assigned to a service,
   which can have any number of them. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
-- Creating a device from an object adds interfaces for its MAC addresses where a network covers
-  them.
+- Every read adds the interfaces a source sees in an assigned device, where a network covers them
+  ([ADR 0115](../adr/0115-interfaces-from-sources.md)). They can't be deleted while the source has
+  them. If the source is removed or the device unassigned, they stay with their last addresses.
 - Leases are not assigned: a lease belongs to whoever has its MAC address. Its address is shown on
   that interface when the network covers it, computed on every read, so nothing entered changes.
-- IPv6 addresses of an assigned device are shown on the interface with the MAC address (for a rented
-  server, on the one in "Internet"), computed on every read too, so ones from SLAAC stay current
-  ([ADR 0114](../adr/0114-ipv6-on-interfaces.md)). While a machine is off or can't be asked, the last
-  known ones stay. IPv4 addresses are only taken over when a device is created.
+- The addresses of an assigned device, IPv4 and IPv6, are shown on the interface with the MAC address
+  (for a rented server, on the one in "Internet"), computed on every read too and read-only. While a
+  machine is off or can't be asked, the last known ones stay. Further ones can be entered.
 - An object that disappears is marked as gone and kept. Its device is Unknown.
 
 **Delivered and read-only:** where a virtual device runs (server, or cluster and current node), which
-cluster a node belongs to, the server a volume is attached to, sizes and usage of storage, lease
-addresses and IPv6 addresses. Name, notes, roles beyond what the object implies,
+cluster a node belongs to, the server a volume is attached to, sizes and usage of storage, and
+the interfaces and addresses it knows. Name, notes, roles beyond what the object implies,
 hardware and services stay the user's.
 
 ## Status

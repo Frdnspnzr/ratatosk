@@ -105,7 +105,14 @@ interface Inventory {
     currentNodeId: string | null;
     placementFrom: string | null;
     problems: string[];
-    interfaces: { mac: string | null; addresses: Record<string, unknown>[] }[];
+    interfaces: {
+      id: string;
+      networkId: string;
+      name: string;
+      mac: string | null;
+      delivered: { source: string; by: string } | null;
+      addresses: Record<string, unknown>[];
+    }[];
   }[];
   clusters: { id: string; name: string }[];
 }
@@ -279,6 +286,105 @@ describe("objects", () => {
   });
 });
 
+describe("interfaces of a source", () => {
+  const said = (address: string) => ({ address, method: null, source: "Lab", delivered: true });
+  const open = async (name: string) => {
+    const device = (await inventory()).devices.find((d) => d.name === name);
+    if (!device) throw new Error(`no device ${name}`);
+    const [entry] = device.interfaces;
+    return { device, entry, path: `${base}/devices/${device.id}/interfaces/${entry?.id}` };
+  };
+  const input = (values: object) => ({ networkId: lan, mac: "00:00:5e:00:53:10", ...values });
+
+  it("follow a changed address, and only take further ones", async () => {
+    const id = await addSource();
+    await createAll();
+    const { path } = await open("apphost");
+    const extra = { address: "192.0.2.77", method: "static" };
+    const saved = await world.owner.put(path, input({ name: "eth0", addresses: [extra] }));
+    expect(saved.status).toBe(204);
+    expect((await open("apphost")).entry).toMatchObject({
+      name: "eth0",
+      addresses: [said("192.0.2.10"), extra],
+    });
+    (fake.guests[0] as { address: string }).address = "192.0.2.20";
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await open("apphost")).entry?.addresses).toEqual([said("192.0.2.20"), extra]);
+  });
+
+  it("can't be deleted or become another one while the source has them", async () => {
+    await addSource();
+    await createAll();
+    const vm = await open("apphost");
+    expect(vm.entry?.delivered).toEqual({ source: "Lab", by: "mac" });
+    expect((await world.owner.delete(vm.path)).status).toBe(409);
+    expect((await world.owner.put(vm.path, input({ mac: null }))).status).toBe(409);
+    const node = await open("pve1");
+    expect(node.entry?.delivered).toEqual({ source: "Lab", by: "network" });
+    const vpn = await json<{ id: string }>(
+      await world.owner.post(`${base}/networks`, { name: "VPN", kind: "vpn", ranges: [] }),
+    );
+    expect((await world.owner.put(node.path, { networkId: vpn.id })).status).toBe(409);
+  });
+
+  it("come back when they are missing, and replace addresses copied before", async () => {
+    const id = await addSource();
+    await createAll();
+    const vm = await open("apphost");
+    await database.client.query("delete from interfaces where id = $1", [vm.entry?.id]);
+    const node = await open("pve1");
+    await database.client.query("update interfaces set addresses = $1 where id = $2", [
+      JSON.stringify([{ address: "192.0.2.8", method: "static" }]),
+      node.entry?.id,
+    ]);
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await open("apphost")).entry?.addresses).toEqual([said("192.0.2.10")]);
+    expect((await open("pve1")).entry?.id).toBe(node.entry?.id);
+    (fake.nodes[0] as { ip: string }).ip = "192.0.2.9";
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await open("pve1")).entry?.addresses).toEqual([said("192.0.2.9")]);
+  });
+
+  it("are the documented ones of a device it is assigned to", async () => {
+    const made = await world.owner.post(`${base}/devices`, {
+      name: "my-vm",
+      form: "physical",
+      roles: ["server"],
+    });
+    const { id: deviceId } = await json<{ id: string }>(made);
+    const address = { address: "192.0.2.10", method: "static" };
+    await world.owner.post(`${base}/devices/${deviceId}/interfaces`, {
+      networkId: lan,
+      hostname: "vm.example.com",
+      addresses: [address],
+    });
+    const before = (await open("my-vm")).entry;
+    const sourceId = await addSource();
+    const vm = (await objects()).find((o) => o.name === "apphost");
+    const assign = (targetId: string | null) =>
+      world.owner.post(`${base}/source-objects/assign`, {
+        assignments: [{ id: vm?.id, targetId }],
+      });
+    expect((await assign(deviceId)).status).toBe(204);
+    const { device, entry } = await open("my-vm");
+    expect(device.interfaces).toHaveLength(1);
+    expect(entry).toMatchObject({
+      id: before?.id,
+      mac: "00:00:5e:00:53:10",
+      addresses: [said("192.0.2.10")],
+    });
+
+    // Without the source, what it said stays and is the user's again.
+    await assign(null);
+    expect((await open("my-vm")).entry).toMatchObject({ delivered: null, addresses: [address] });
+    await assign(deviceId);
+    expect((await world.owner.delete(`${base}/sources/${sourceId}`)).status).toBe(204);
+    const after = await open("my-vm");
+    expect(after.entry).toMatchObject({ delivered: null, addresses: [address] });
+    expect((await world.owner.delete(after.path)).status).toBe(204);
+  });
+});
+
 describe("IPv6 addresses", () => {
   const of = async (name: string) =>
     (await inventory()).devices.find((d) => d.name === name)?.interfaces[0];
@@ -294,7 +400,7 @@ describe("IPv6 addresses", () => {
     guest.ipv6 = "2001:db8:1::10";
     const id = await addSource();
     await createAll();
-    const v4 = { address: "192.0.2.10", method: "static" };
+    const v4 = live("192.0.2.10", "Lab");
     expect((await of("apphost"))?.addresses).toEqual([v4, live("2001:db8:1::10", "Lab")]);
 
     guest.ipv6 = "2001:db8:2::10";
@@ -312,7 +418,7 @@ describe("IPv6 addresses", () => {
     await addSource();
     const { device } = await createAll();
     const vm = device("apphost");
-    const [entry] = vm.interfaces as unknown as { id: string }[];
+    const [entry] = vm.interfaces;
     const res = await world.owner.post(`${base}/checks`, {
       deviceId: vm.id,
       config: { type: "ping", host: { interfaceId: entry?.id, use: "address" } },
@@ -343,7 +449,7 @@ describe("IPv6 addresses", () => {
     await addSource({ kind: "hetzner", name: "Cloud", secret: "token" });
     const { device } = await createAll();
     expect((await of("web1"))?.addresses).toEqual([
-      { address: "203.0.113.20", method: "static" },
+      live("203.0.113.20", "Cloud"),
       live("2001:db8:5::/64", "Cloud"),
     ]);
     const verdict = async () => {

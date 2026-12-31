@@ -50,3 +50,4 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0112](0112-backlog-in-leeroy.md)                  | The backlog lives in Leeroy                                | Accepted |
 | [0113](0113-domains-resolved-by-the-app.md)        | Domains are resolved by the app and judged on reading      | Accepted |
 | [0114](0114-ipv6-on-interfaces.md)                 | IPv6: ranges on interfaces, delivered addresses stay live  | Accepted |
+| [0115](0115-interfaces-from-sources.md)            | Interfaces come from the source as a whole                 | Accepted |
