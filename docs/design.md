@@ -22,5 +22,7 @@ How the UI looks. Built with Mantine components and its theme
   which version.
 - **Lists are compact tables** in a card, grouped by location, with children indented below their
   cluster.
+- **Lists that can get very long** scroll in their own card with a fixed header, render only the rows
+  in view and have their filters above. Actions for one row are in a menu at its end.
 - **A device page** starts with its way to the internet, then metrics, what is attached and running,
   connections, interfaces, recent changes. A device with several roles has one section per role.

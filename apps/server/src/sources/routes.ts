@@ -282,6 +282,14 @@ export function sourceRoutes({
           SOURCE_OBJECT_KINDS.indexOf(a.kind) - SOURCE_OBJECT_KINDS.indexOf(b.kind) ||
           a.name.localeCompare(b.name, "en", { numeric: true }),
       );
+      // Only devices and storages that have no object of this source yet can take one.
+      const taken = new Map<string, Set<string>>();
+      for (const { sourceId, deviceId, storageId } of objects) {
+        const targetId = deviceId ?? storageId;
+        if (!targetId) continue;
+        const ofSource = taken.get(sourceId) ?? new Set();
+        taken.set(sourceId, ofSource.add(targetId));
+      }
       return c.json({
         objects: listed.map((object) => {
           const macs = macsOf(object.data);
@@ -290,12 +298,6 @@ export function sourceRoutes({
             object.kind === "lease"
               ? (interfaceRows.find((e) => e.mac && macs.includes(e.mac))?.deviceId ?? null)
               : object.deviceId;
-          // Only devices and storages that have no object of this source yet can take one.
-          const taken = new Set(
-            objects.flatMap((o) =>
-              o.sourceId === object.sourceId ? (o.deviceId ?? o.storageId ?? []) : [],
-            ),
-          );
           const match = { name: object.name, macs };
           const pool = isStorage(object.kind) ? storageCandidates : candidates;
           const suggestion =
@@ -308,7 +310,7 @@ export function sourceRoutes({
                   ? suggestMatch(match, clusterCandidates)
                   : suggestMatch(
                       match,
-                      pool.filter((d) => !taken.has(d.id)),
+                      pool.filter((d) => !taken.get(object.sourceId)?.has(d.id)),
                     );
           return {
             id: object.id,

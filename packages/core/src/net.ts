@@ -206,3 +206,32 @@ export function normalizeMac(text: string): string | null {
 export function isPrivateMac(mac: string): boolean {
   return (Number.parseInt(mac.slice(0, 2), 16) & 2) !== 0;
 }
+
+/**
+ * Whether what somebody typed finds one of these addresses: a part of an address, a whole address
+ * in any spelling, a range (`192.0.2.0/24`), or a MAC address or a part of it, also in any spelling.
+ */
+export function matchesAddress(
+  query: string,
+  addresses: readonly string[],
+  macs: readonly string[] = [],
+): boolean {
+  const text = query.trim().toLowerCase();
+  if (!text) return true;
+  if ([...addresses, ...macs].some((entry) => entry.toLowerCase().includes(text))) return true;
+  const range = parseCidr(text);
+  if (range) {
+    return addresses.some((entry) => {
+      const ip = parseIp(entry.split("/")[0] as string);
+      return ip !== null && cidrContains(range, ip);
+    });
+  }
+  if (normalizeIp(text)) return isAmong(text, addresses);
+  // "192.0" is the start of an IPv4 address, not of a MAC address.
+  if (!/^[0-9a-f:.-]{4,}$/.test(text) || (/^[\d.]*$/.test(text) && !normalizeMac(text)))
+    return false;
+  const hex = text.replace(/[:.-]/g, "");
+  return (
+    hex.length >= 4 && macs.some((mac) => mac.replace(/[:.-]/g, "").toLowerCase().includes(hex))
+  );
+}

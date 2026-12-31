@@ -19,6 +19,9 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 
 - The app reads them once a minute, after saving and on request ([ADR 0109](../adr/0109-sources.md)).
   Integrations only send `GET` requests and follow no redirects.
+- "Add source" first asks which integration, from a searchable list, then for the settings of exactly
+  that one. What the list and the settings say about an integration is in
+  [`integrations.tsx`](../../apps/web/src/integrations.tsx).
 - A source is saved only if it can be read. The credential is stored encrypted, never returned, and
   only reused while kind, address, user and certificate stay as they were.
 - A certificate that can't be verified is accepted by pinning its SHA-256 fingerprint.
@@ -40,6 +43,10 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 - Every read adds the interfaces a source sees in an assigned device, where a network covers them
   ([ADR 0115](../adr/0115-interfaces-from-sources.md)). They can't be deleted while the source has
   them. If the source is removed or the device unassigned, they stay with their last addresses.
+- The table of objects renders only the rows in view and is filtered in the browser: by name (every
+  word, in any order), by address (part of one, a range like `192.0.2.0/24`, or a MAC address in any
+  spelling), by kind, source and whether an object is assigned. The buttons above it change the
+  selected objects that the filters show; the menu of a row changes only that object.
 - Leases are not assigned: a lease belongs to whoever has its MAC address. Its address is shown on
   that interface when the network covers it, computed on every read, so nothing entered changes.
 - The addresses of an assigned device, IPv4 and IPv6, are shown on the interface with the MAC address

@@ -1,0 +1,26 @@
+/* The table scrolls in itself: only the rows in view exist (RAT-40). */
+.scroll {
+  max-height: max(20rem, calc(100dvh - 15rem));
+  overflow: auto;
+}
+
+.table {
+  min-width: 60rem;
+  table-layout: fixed;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--mantine-color-dark-6);
+  box-shadow: 0 1px 0 var(--mantine-color-dark-4);
+}
+
+.spacer {
+  border: 0;
+
+  & > td {
+    padding: 0;
+  }
+}
