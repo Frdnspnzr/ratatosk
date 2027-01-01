@@ -85,6 +85,13 @@
       "when": 1798841142219,
       "tag": "0011_tailscale",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798842122422,
+      "tag": "0012_appliance_role",
+      "breakpoints": true
     }
   ]
 }

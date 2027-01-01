@@ -225,6 +225,7 @@ function Details({ inventory, device }: { inventory: Inventory; device: Device }
 }
 
 const ROLE_TEXT = {
+  appliance: "Has a function of its own. Add checks to see whether it works.",
   client: "A device that is only a client is not monitored.",
 } as const;
 

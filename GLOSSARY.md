@@ -11,10 +11,13 @@ _Avoid_: machine, node (except cluster node), asset.
 **Form**: how a device exists. Exactly one of _physical_, _virtual_ (runs on a server or cluster) or
 _hosted_ (rented; what is underneath is not documented).
 
-**Role**: something a device does. Any number of _server_, _client_, _router_, _internet gateway_,
-_switch_, _access point_, _storage_. Roles enable features: only servers carry services, only
-access points broadcast Wi-Fi. A device that is only a client is not monitored.
+**Role**: something a device does. Any number of _server_, _client_, _appliance_, _router_,
+_internet gateway_, _switch_, _access point_, _storage_. Roles enable features: only servers carry
+services, only access points broadcast Wi-Fi. A device that is only a client is not monitored.
 _Avoid_: type, kind, category (for devices).
+
+**Appliance**: a device with a function of its own that runs no software of one's choosing: a
+wallbox, an energy monitor, a 3D printer. It can be checked, but carries no services.
 
 **Host**: a device with the role server, seen from the services running on it.
 
@@ -51,7 +54,7 @@ _dynamic lease_ for a while.
 
 **Address map**: a picture of an address range, one field per address, that shows which are in use.
 It shows each device by its **main role**: the first that fits of _gateway_, _router_, _access
-point_, _switch_, _storage_, _server_, _client_. Computed, never entered.
+point_, _switch_, _storage_, _server_, _appliance_, _client_. Computed, never entered.
 
 **Wi-Fi**: a wireless access to a network, named by its SSID, broadcast by one or more access
 points. Devices join the Wi-Fi as a whole, not a certain access point.
