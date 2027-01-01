@@ -20,6 +20,8 @@ export interface SourceAccess {
 export interface Reading {
   objects: ReadObject[];
   warnings: string[];
+  /** DHCP servers: what they hand out, in the spelling of `formatAddressSpan`. */
+  dhcpRanges?: string[];
 }
 
 export const MAX_OBJECTS = 2000;
@@ -46,7 +48,7 @@ export const getJson = (
 
 /**
  * Exchanges an OAuth client (id and secret) for a short-lived token. The only request that isn't a
- * `GET` (ADR 0117): it changes nothing there.
+ * `GET` (ADR 0118): it changes nothing there.
  */
 export const requestToken = (access: SourceAccess, path: string) =>
   askJson(access, path, {

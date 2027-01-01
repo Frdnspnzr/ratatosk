@@ -1,5 +1,5 @@
 {
-  "id": "eb905da2-36f6-48a9-92ad-38b7a4db9218",
+  "id": "7b425518-5c2e-4874-b1aa-3d952eb16386",
   "prevId": "c8c9ae03-6b14-4bc8-98d4-e91aa392d061",
   "version": "7",
   "dialect": "postgresql",
@@ -2325,6 +2325,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "dhcp_ranges": {
+          "name": "dhcp_ranges",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "vlan_id": {
           "name": "vlan_id",
           "type": "integer",
@@ -3658,6 +3665,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dhcp_ranges": {
+          "name": "dhcp_ranges",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "warnings": {
           "name": "warnings",
           "type": "text[]",
@@ -4753,8 +4767,7 @@
         "proxmox",
         "adguard",
         "hetzner",
-        "healthchecks",
-        "tailscale"
+        "healthchecks"
       ]
     },
     "public.source_object_kind": {
@@ -4769,8 +4782,7 @@
         "server",
         "volume",
         "storage_box",
-        "healthcheck",
-        "tailscale_device"
+        "healthcheck"
       ]
     },
     "public.status": {

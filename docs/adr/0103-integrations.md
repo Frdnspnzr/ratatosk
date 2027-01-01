@@ -27,7 +27,7 @@ added, and they will overlap.
 - Integrations live in this repository. There are no third-party plugins at runtime: they would run
   with access to every stored credential.
 - Integrations take an injected `fetch`, know nothing about the database and only ever send reading
-  requests ([ADR 0117](0117-oauth-tokens-for-sources.md): the one that gets a token counts as one).
+  requests ([ADR 0118](0118-oauth-tokens-for-sources.md): the one that gets a token counts as one).
   Credentials are encrypted at rest (`lib/secret-box.ts`).
 
 The interface is shaped by the first two real users (ping/HTTP and Proxmox), not designed ahead.

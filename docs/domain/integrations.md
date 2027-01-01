@@ -19,7 +19,7 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 
 - The app reads them once a minute, after saving and on request ([ADR 0109](../adr/0109-sources.md)).
   Integrations only send `GET` requests, apart from the one that gets Tailscale's token
-  ([ADR 0117](../adr/0117-oauth-tokens-for-sources.md)), and follow no redirects.
+  ([ADR 0118](../adr/0118-oauth-tokens-for-sources.md)), and follow no redirects.
 - "Add source" first asks which integration, from a searchable list, then for the settings of exactly
   that one. What the list and the settings say about an integration is in
   [`integrations.tsx`](../../apps/web/src/integrations.tsx).
@@ -31,13 +31,13 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 
 ## Objects
 
-| Source       | Objects                                      | Delivers                                    |
-| ------------ | -------------------------------------------- | ------------------------------------------- |
-| Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk        |
-| AdGuard Home | DHCP leases                                  | addresses of a network, hostnames for scans |
-| Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage      |
-| Healthchecks | checks                                       | status                                      |
-| Tailscale    | devices of the tailnet                       | Tailscale addresses                         |
+| Source       | Objects                                      | Delivers                                                   |
+| ------------ | -------------------------------------------- | ---------------------------------------------------------- |
+| Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk                       |
+| AdGuard Home | DHCP leases                                  | addresses and DHCP range of a network, hostnames for scans |
+| Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage                     |
+| Healthchecks | checks                                       | status                                                     |
+| Tailscale    | devices of the tailnet                       | Tailscale addresses                                        |
 
 - An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
   storage), at most one per source and target. A Healthchecks check is assigned to a service,
@@ -99,6 +99,9 @@ by; one from SLAAC isn't in there and has to be entered.
 
 Its web address, user name and password. AdGuard Home has no read-only accounts, so a full login is
 stored.
+
+The IPv4 range its DHCP server hands out becomes the DHCP range of the network that covers it, as
+long as DHCP is enabled there.
 
 ## Hetzner
 

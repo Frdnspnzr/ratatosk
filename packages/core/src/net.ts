@@ -117,6 +117,43 @@ export function cidrContains(cidr: Cidr, ip: Ip): boolean {
   return ip.value >> host === cidr.value >> host;
 }
 
+/** How many addresses a range has. */
+export const cidrSize = ({ family, prefix }: Cidr) => 1n << BigInt(BITS[family] - prefix);
+
+/** Addresses from one to another, both included: what a DHCP server hands out. */
+export interface AddressSpan {
+  family: 4 | 6;
+  start: bigint;
+  end: bigint;
+}
+
+/** Parses `192.0.2.100-192.0.2.199`, or short `192.0.2.100-199`. */
+export function parseAddressSpan(text: string): AddressSpan | null {
+  const [from, to, ...rest] = text.split(/[-–]/).map((part) => part.trim());
+  const first = parseIp(from ?? "");
+  if (!first || !to || rest.length > 0) return null;
+  const last =
+    first.family === 4 && /^\d{1,3}$/.test(to)
+      ? parseIp((from as string).replace(/\d+$/, to))
+      : parseIp(to);
+  if (!last || last.family !== first.family || last.value < first.value) return null;
+  return { family: first.family, start: first.value, end: last.value };
+}
+
+export const formatAddressSpan = ({ family, start, end }: AddressSpan) =>
+  `${formatIp({ family, value: start })}-${formatIp({ family, value: end })}`;
+
+/** Whether a span lies completely in one of these ranges. */
+export const spanInRanges = ({ family, start, end }: AddressSpan, ranges: readonly string[]) =>
+  ranges.some((range) => {
+    const cidr = parseCidr(range);
+    return (
+      cidr !== null &&
+      cidrContains(cidr, { family, value: start }) &&
+      cidrContains(cidr, { family, value: end })
+    );
+  });
+
 export function inRanges(address: string, ranges: readonly string[]): boolean {
   const ip = parseIp(address);
   if (!ip) return false;

@@ -508,6 +508,77 @@ describe("leases", () => {
   });
 });
 
+describe("addresses of a network", () => {
+  interface Network {
+    id: string;
+    dhcpRanges: string[];
+    dhcp: { range: string; source: string | null }[];
+    seen: { address: string; name: string; source: string | null; lease: string | null }[];
+  }
+  const network = async () => {
+    const { networks } = await json<{ networks: Network[] }>(
+      await world.owner.get(`${base}/inventory`),
+    );
+    return networks.find((n) => n.id === lan) as Network;
+  };
+  const setRanges = (dhcpRanges: string[]) =>
+    world.owner.put(`${base}/networks/${lan}`, {
+      name: "LAN",
+      kind: "lan",
+      ranges: ["192.0.2.0/24"],
+      dhcpRanges,
+    });
+
+  it("take the DHCP range from the source, and the one entered only without it", async () => {
+    expect((await setRanges(["192.0.2.50 - 99"])).status).toBe(204);
+    const entered = { range: "192.0.2.50-192.0.2.99", source: null };
+    expect((await network()).dhcp).toEqual([entered]);
+
+    fake.dhcpRange = { start: "192.0.2.100", end: "192.0.2.199" };
+    const id = await addSource(adguard);
+    const after = await network();
+    expect(after.dhcp).toEqual([{ range: "192.0.2.100-192.0.2.199", source: "DNS" }]);
+    expect(after.dhcpRanges).toEqual(["192.0.2.50-192.0.2.99"]);
+
+    // One of a network that isn't documented.
+    fake.dhcpRange = { start: "198.51.100.1", end: "198.51.100.9" };
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await network()).dhcp).toEqual([entered]);
+  });
+
+  it("refuse a DHCP range outside the network", async () => {
+    const res = await setRanges(["198.51.100.1-198.51.100.9"]);
+    expect(res.status).toBe(409);
+    expect((await setRanges(["192.0.2.9-192.0.2.1"])).status).toBe(400);
+  });
+
+  it("include what sources and scans know without anybody having documented it", async () => {
+    await addSource();
+    await addSource(adguard);
+    await database.client.exec(`
+      insert into probes (workspace_id, name, version, interfaces, connected_since, last_seen_at)
+      values ('${world.home}', 'p', 't', '[]', now(), now());
+      insert into scans (workspace_id, probe_id, status, ranges)
+      select workspace_id, id, 'done', '{192.0.2.0/24}' from probes;
+      insert into discovered_hosts (workspace_id, mac, addresses, scan_id, first_seen_at, last_seen_at)
+      select workspace_id, '00:00:5e:00:53:30', '{192.0.2.30}', id, now(), now() from scans;
+    `);
+    const summary = async () =>
+      (await network()).seen
+        .map((s) => `${s.address} ${s.name || "?"} ${s.source} ${s.lease}`)
+        .sort();
+    expect(await summary()).toEqual([
+      "192.0.2.10 apphost Lab null",
+      "192.0.2.21 laptop DNS dynamic",
+      "192.0.2.30 ? null null",
+      "192.0.2.8 pve1 Lab null",
+    ]);
+    // Documented, they are devices; leases stay, they say how an address came about.
+    await createAll();
+    expect(await summary()).toEqual(["192.0.2.21 laptop DNS dynamic", "192.0.2.30 ? null null"]);
+  });
+});
+
 describe("metrics", () => {
   interface Metrics {
     metrics: {

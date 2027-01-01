@@ -44,6 +44,15 @@ network, a VPN. The internet is a built-in network.
 number of IP addresses. An IPv6 address can also be a whole range that belongs to the device, like
 the `/64` a provider assigns to a server.
 
+**DHCP range**: the addresses of a network its DHCP server hands out. Said by a source or entered.
+
+**Lease**: an address a DHCP server has given to a MAC address: a _static lease_ for good, a
+_dynamic lease_ for a while.
+
+**Address map**: a picture of an address range, one field per address, that shows which are in use.
+It shows each device by its **main role**: the first that fits of _gateway_, _router_, _access
+point_, _switch_, _storage_, _server_, _client_. Computed, never entered.
+
 **Wi-Fi**: a wireless access to a network, named by its SSID, broadcast by one or more access
 points. Devices join the Wi-Fi as a whole, not a certain access point.
 

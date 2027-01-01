@@ -1,4 +1,4 @@
-# 0117 — A source may exchange its credential for a token
+# 0118 — A source may exchange its credential for a token
 
 - **Status:** Accepted
 - **Date:** 2027-01-01

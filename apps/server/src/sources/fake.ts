@@ -22,6 +22,8 @@ export interface FakeInfrastructure {
   nodes: { name: string; ip: string; ipv6?: string; online: boolean }[];
   guests: FakeGuest[];
   leases: { mac: string; ip: string; hostname: string; static: boolean }[];
+  /** What the DHCP server hands out. */
+  dhcpRange?: { start: string; end: string };
   hetzner?: FakeHetzner;
   healthchecks?: { name: string; status: string }[];
   /** `endpoints` without ports. */
@@ -241,6 +243,10 @@ export function fakeFetch(world: FakeInfrastructure): typeof fetch {
       });
       return Response.json({
         enabled: true,
+        v4: {
+          range_start: world.dhcpRange?.start ?? "",
+          range_end: world.dhcpRange?.end ?? "",
+        },
         leases: world.leases.filter((l) => !l.static).map(lease),
         static_leases: world.leases.filter((l) => l.static).map(lease),
       });
