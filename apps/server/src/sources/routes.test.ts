@@ -180,6 +180,22 @@ describe("sources", () => {
     expect(await elsewhere.text()).toContain("Enter the credential again");
   });
 
+  it("takes a renewed certificate, or a verifiable one, without the credential again", async () => {
+    const pin = (byte: string) => Array(32).fill(byte).join(":");
+    const id = await addSource({ ...proxmox, fingerprint: pin("AA") });
+    const { secret: _, ...rest } = proxmox;
+    const save = (fingerprint: string | null, url = rest.url) =>
+      world.owner.put(`${base}/sources/${id}`, { ...rest, url, fingerprint });
+
+    expect((await save(pin("BB"), "https://evil.example.org:8006")).status).toBe(409);
+    expect((await save(pin("BB"))).status).toBe(204);
+    expect((await save(null)).status).toBe(204);
+    // Giving up verification is a new destination.
+    const repinned = await save(pin("CC"));
+    expect(repinned.status).toBe(409);
+    expect(await repinned.text()).toContain("Enter the credential again");
+  });
+
   it("is set up by owners only and stays in its workspace", async () => {
     expect((await world.editor.post(`${base}/sources`, proxmox)).status).toBe(403);
     expect((await world.editor.post(`${base}/sources/test`, proxmox)).status).toBe(403);

@@ -131,7 +131,8 @@ export function sourceRoutes({
 
   /**
    * The credential to use: the one given, or the stored one, which only ever goes where it went
-   * before.
+   * before. Certificates get renewed, so at the same address an accepted one may be replaced by
+   * another or by normal verification. Giving up verification needs the credential again.
    */
   function secretFor(input: Settings, stored: SourceRow | undefined) {
     if (input.fingerprint && !input.url.startsWith("https:")) {
@@ -146,7 +147,7 @@ export function sourceRoutes({
       stored.kind === input.kind &&
       stored.url === input.url &&
       stored.username === input.username &&
-      stored.fingerprint === input.fingerprint;
+      (stored.fingerprint !== null || input.fingerprint === null);
     if (!same) throw refused("Enter the credential again.");
     try {
       return secrets.open(stored.secret);
