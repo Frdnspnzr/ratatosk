@@ -48,6 +48,8 @@ export function Brand() {
 
 /** The navigation: a fixed column on wide screens, a drawer on phones. */
 export function Sidebar({ workspaceId }: { workspaceId: string | undefined }) {
+  const me = useQuery(meQuery);
+  const isOwner = me.data?.workspaces.find((w) => w.id === workspaceId)?.role === "owner";
   return (
     <Stack h="100%" gap={0}>
       <Group h={60} px="md" style={{ flexShrink: 0 }}>
@@ -74,9 +76,11 @@ export function Sidebar({ workspaceId }: { workspaceId: string | undefined }) {
                 <Text size="xs" fw={600} c="dimmed" px={10} mb={2}>
                   {group.label}
                 </Text>
-                {group.sections.map((section) => (
-                  <SectionLink key={section.path} section={section} workspaceId={workspaceId} />
-                ))}
+                {group.sections
+                  .filter((section) => isOwner || !section.ownerOnly)
+                  .map((section) => (
+                    <SectionLink key={section.path} section={section} workspaceId={workspaceId} />
+                  ))}
               </Stack>
             ))}
           </Stack>

@@ -39,6 +39,9 @@ below has none and isn't shown on the dashboard. Pausing a thing also pauses wha
 Statuses are recomputed after results, when the status is read and once a minute, so that what
 changes by time alone (a probe that is gone) is stored as an event too.
 
+Whoever wants to hear about a status without looking sets up
+[notifications](notifications.md).
+
 ## Checks
 
 | Kind | Failed                                                    | Warning                  |

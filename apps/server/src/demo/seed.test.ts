@@ -105,6 +105,11 @@ describe("seedDemo", { timeout: 30_000 }, () => {
     expect(hosts.filter((h) => !h.deviceId && !h.ignored)).toHaveLength(3);
     expect(hosts.filter((h) => h.ignored)).toHaveLength(1);
 
+    const { channels } = (await (await owner.get(`${base}/notifications/channels`)).json()) as {
+      channels: { failing: boolean }[];
+    };
+    expect(channels).toMatchObject([{ failing: false }]);
+
     const { objects } = (await (await owner.get(`${base}/source-objects`)).json()) as {
       objects: {
         name: string;

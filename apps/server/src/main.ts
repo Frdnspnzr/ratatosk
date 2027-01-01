@@ -17,6 +17,7 @@ import { appOrigin } from "./lib/csrf.ts";
 import { createJobHealth } from "./lib/job-health.ts";
 import { SecretBox } from "./lib/secret-box.ts";
 import { registerStatusJob } from "./monitoring/job.ts";
+import { registerNotificationJob } from "./notifications/job.ts";
 import { sourceConnector } from "./sources/connect.ts";
 import { registerSourceJob } from "./sources/job.ts";
 import { UpdaterClient } from "./system/updater-client.ts";
@@ -60,6 +61,12 @@ const connector = sourceConnector(globalThis.fetch);
 const now = () => new Date();
 await registerSourceJob(jobs, { db, secrets, connector, now }, log, health.watch("sources", 600));
 await registerDomainJob(jobs, { db, dns: dnsLookup, now }, log, health.watch("domains", 900));
+await registerNotificationJob(
+  jobs,
+  { db, fetch: globalThis.fetch, secrets, now, appUrl: config.APP_URL },
+  log,
+  health.watch("notifications", 300),
+);
 await registerHeartbeatJob(jobs, { db, fetch: globalThis.fetch, now }, health, log);
 const app = createApp({
   db,

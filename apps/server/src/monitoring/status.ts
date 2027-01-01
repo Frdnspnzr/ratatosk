@@ -48,25 +48,38 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
     .where(eq(serviceStorages.workspaceId, workspaceId));
 
   const states = new Map<string, CheckState[]>();
+  // What the checks, sources and lookups say is wrong, for notifications.
+  const reasons = new Map<string, string[]>();
+  const explain = (id: string, found: readonly { state: CheckState; message: string }[]) => {
+    const wrong = found.flatMap((f) => (f.state !== "ok" && f.message ? f.message : []));
+    if (wrong.length > 0) reasons.set(id, [...(reasons.get(id) ?? []), ...wrong]);
+  };
   for (const check of checkRows) {
     const target = (check.deviceId ?? check.serviceId ?? check.storageId) as string;
     const state = currentState({ ...check, state: check.state as CheckState | null }, now);
     states.set(target, [...(states.get(target) ?? []), state]);
+    explain(target, [{ state, message: check.message }]);
   }
   const objects = await loadObjects(tx, workspaceId);
   const settings = await loadSettings(tx, workspaceId);
   for (const device of deviceRows) {
     // A device that is only a client is not monitored.
     if (device.roles.length === 1 && device.roles[0] === "client") continue;
-    const found = findings(device.id, objects, settings, now).map((finding) => finding.state);
+    const list = findings(device.id, objects, settings, now);
+    explain(device.id, list);
+    const found = list.map((finding) => finding.state);
     if (found.length > 0) states.set(device.id, [...(states.get(device.id) ?? []), ...found]);
   }
   for (const service of serviceRows) {
-    const found = serviceFindings(service.id, objects, now).map((finding) => finding.state);
+    const list = serviceFindings(service.id, objects, now);
+    explain(service.id, list);
+    const found = list.map((finding) => finding.state);
     if (found.length > 0) states.set(service.id, [...(states.get(service.id) ?? []), ...found]);
   }
   for (const storage of storageRows) {
-    const found = storageFindings(storage, objects, now).map((finding) => finding.state);
+    const list = storageFindings(storage, objects, now);
+    explain(storage.id, list);
+    const found = list.map((finding) => finding.state);
     if (found.length > 0) states.set(storage.id, [...(states.get(storage.id) ?? []), ...found]);
   }
   const own = (id: string) => worstState(states.get(id) ?? []);
@@ -97,8 +110,18 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
       nodes: deviceRows.filter((d) => d.nodeOfId === cluster.id).map((d) => d.id),
     });
   }
+  // The same software often runs on several servers: name the one meant, as the app does.
+  const label = (service: (typeof serviceRows)[number]) => {
+    let root: typeof service | undefined = service;
+    while (root?.parentId) {
+      const { parentId }: typeof service = root;
+      root = serviceRows.find((s) => s.id === parentId);
+    }
+    const host = deviceRows.find((d) => d.id === root?.hostId);
+    return host ? `${service.name} (${host.name})` : service.name;
+  };
   for (const service of serviceRows) {
-    add(service.name, {
+    add(label(service), {
       id: service.id,
       kind: "service",
       own: own(service.id),
@@ -129,49 +152,104 @@ async function thingsOf(tx: Tx, workspaceId: string, now: Date) {
     .select()
     .from(domains)
     .where(eq(domains.workspaceId, workspaceId))) {
+    const judged = judgeDomain(expectedTarget(domain, documented), domain, now);
+    explain(domain.id, [judged]);
     add(domain.name, {
       id: domain.id,
       kind: "domain",
-      own: judgeDomain(expectedTarget(domain, documented), domain, now).state,
+      own: judged.state,
       paused: domain.paused,
       dependsOn: present(domain.serviceId, domain.deviceId),
     });
   }
-  return { things, names };
+  return { things, names, reasons };
+}
+
+/** Computes every status and stores what changed, inside a change of the workspace. */
+async function storeStatuses(tx: Tx, workspaceId: string, now: Date) {
+  const { things, names, reasons } = await thingsOf(tx, workspaceId, now);
+  const computed = computeStatuses(things);
+  const stored = await tx
+    .select()
+    .from(thingStatuses)
+    .where(eq(thingStatuses.workspaceId, workspaceId));
+  const before = new Map(stored.map((row) => [row.thingId, row]));
+  const since = new Map<string, Date>();
+  for (const [thingId, { status }] of computed) {
+    const row = before.get(thingId);
+    const from = (row?.status as Status | null | undefined) ?? null;
+    since.set(thingId, from === status ? (row?.since ?? now) : now);
+    if (from === status) continue;
+    await tx.insert(statusEvents).values({
+      workspaceId,
+      thingId,
+      thingName: names.get(thingId) ?? "",
+      from,
+      to: status,
+      at: now,
+    });
+    await tx
+      .insert(thingStatuses)
+      .values({ workspaceId, thingId, status, since: now })
+      .onConflictDoUpdate({ target: thingStatuses.thingId, set: { status, since: now } });
+  }
+  const gone = stored.filter((row) => !computed.has(row.thingId)).map((row) => row.thingId);
+  if (gone.length > 0) {
+    await tx.delete(thingStatuses).where(inArray(thingStatuses.thingId, gone));
+  }
+  return { things, names, reasons, computed, since };
 }
 
 /** Computes every status and stores what changed. */
 export function refreshStatuses(db: Database, workspaceId: string, now: Date) {
   return changeWorkspace(db, workspaceId, async (tx) => {
-    const { things, names } = await thingsOf(tx, workspaceId, now);
-    const computed = computeStatuses(things);
-    const stored = await tx
-      .select()
-      .from(thingStatuses)
-      .where(eq(thingStatuses.workspaceId, workspaceId));
-    const before = new Map(stored.map((row) => [row.thingId, row.status as Status | null]));
-    for (const [thingId, { status }] of computed) {
-      const from = before.get(thingId) ?? null;
-      if (from === status) continue;
-      await tx.insert(statusEvents).values({
-        workspaceId,
-        thingId,
-        thingName: names.get(thingId) ?? "",
-        from,
-        to: status,
-        at: now,
-      });
-      await tx
-        .insert(thingStatuses)
-        .values({ workspaceId, thingId, status })
-        .onConflictDoUpdate({ target: thingStatuses.thingId, set: { status } });
-    }
-    const gone = stored.filter((row) => !computed.has(row.thingId)).map((row) => row.thingId);
-    if (gone.length > 0) {
-      await tx.delete(thingStatuses).where(inArray(thingStatuses.thingId, gone));
-    }
+    const { computed } = await storeStatuses(tx, workspaceId, now);
     return computed;
   });
+}
+
+export interface ThingDescription {
+  kind: StatusThing["kind"];
+  name: string;
+  status: Status | null;
+  since: Date;
+  reason: string;
+  /** Names of what is affected because of it. */
+  affects: string[];
+}
+
+/** Everything with its status and what there is to say about it, computed and stored. */
+export async function describeThings(tx: Tx, workspaceId: string, now: Date) {
+  const { things, names, reasons, computed, since } = await storeStatuses(tx, workspaceId, now);
+  const name = (id: string) => names.get(id) ?? "";
+  const affected = [...computed].filter(([, thing]) => thing.status === "affected");
+  return new Map<string, ThingDescription>(
+    things.map((thing) => {
+      const { status, causes } = computed.get(thing.id) ?? { status: null, causes: [] };
+      // A cluster is broken because of its nodes; what they take down is what it affects.
+      const sources = thing.kind === "cluster" ? causes : [thing.id];
+      const reason =
+        thing.kind === "cluster" && causes.length > 0
+          ? `Nodes: ${causes.map(name).join(", ")}`
+          : [...new Set(reasons.get(thing.id))].join(" · ");
+      return [
+        thing.id,
+        {
+          kind: thing.kind,
+          name: name(thing.id),
+          status,
+          since: since.get(thing.id) ?? now,
+          reason,
+          affects: affected
+            .filter(
+              ([id, other]) => id !== thing.id && other.causes.some((c) => sources.includes(c)),
+            )
+            .map(([id]) => name(id))
+            .sort((a, b) => a.localeCompare(b)),
+        },
+      ];
+    }),
+  );
 }
 
 /** Every workspace: what changes by time alone (a probe that is gone) gets noticed. */

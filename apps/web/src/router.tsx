@@ -40,6 +40,7 @@ import { InvitePage } from "./routes/invite.tsx";
 import { LocationsPage } from "./routes/locations.tsx";
 import { MembersPage } from "./routes/members.tsx";
 import { NetworkPage, NetworksPage } from "./routes/networks.tsx";
+import { NotificationsPage } from "./routes/notifications.tsx";
 import { PlannedPage } from "./routes/planned.tsx";
 import { ServicePage, ServicesPage } from "./routes/services.tsx";
 import { StorageListPage, StoragePage } from "./routes/storage.tsx";
@@ -339,6 +340,18 @@ const integrationsRoute = createRoute({
   component: IntegrationsPage,
 });
 
+const notificationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "/notifications",
+  // Owners only; the API enforces it as well.
+  beforeLoad: async ({ params: { workspaceId } }) => {
+    const me = await queryClient.fetchQuery(meQuery);
+    if (me?.workspaces.find((w) => w.id === workspaceId)?.role !== "owner")
+      throw redirect({ to: "/workspaces/$workspaceId", params: { workspaceId } });
+  },
+  component: NotificationsPage,
+});
+
 const wifiRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "/wifi",
@@ -421,6 +434,7 @@ export const router = createRouter({
         servicesRoute,
         serviceRoute,
         integrationsRoute,
+        notificationsRoute,
         wifiRoute,
         connectionsRoute,
         mapRoute,

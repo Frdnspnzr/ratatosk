@@ -84,6 +84,14 @@ depends on is down), _Unknown_ (no answer about it) or _Paused_ (maintenance).
 
 **Cause**: the thing that is down by itself, as opposed to what it affects.
 
+**Channel**: one place notifications go to, with its own rules about what is worth a message. It
+has a _kind_ (ntfy).
+_Avoid_: notifier, subscription.
+
+**Notification**: a message a channel sends because something broke or works again. One message can
+be about several things.
+_Avoid_: alert, alarm.
+
 **Probe**: the part of Ratatosk that sits in a network to scan it and to run active checks there. It
 connects to the app, never the other way round.
 

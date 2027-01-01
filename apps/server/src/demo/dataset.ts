@@ -7,20 +7,23 @@
  * data together for screenshots or reviews.
  */
 
-import type {
-  AddressMethod,
-  CheckConfig,
-  CheckOutcome,
-  ConnectionKind,
-  ConnectionPointKind,
-  DeviceForm,
-  DeviceRole,
-  DnsAnswer,
-  FoundHost,
-  HardwareCondition,
-  NetworkKind,
-  ProbeReport,
-  StorageKind,
+import {
+  type AddressMethod,
+  type ChannelKind,
+  type ChannelRules,
+  type CheckConfig,
+  type CheckOutcome,
+  type ConnectionKind,
+  type ConnectionPointKind,
+  DEFAULT_RULES,
+  type DeviceForm,
+  type DeviceRole,
+  type DnsAnswer,
+  type FoundHost,
+  type HardwareCondition,
+  type NetworkKind,
+  type ProbeReport,
+  type StorageKind,
 } from "@ratatosk/core";
 import type { FakeInfrastructure } from "../sources/fake.ts";
 
@@ -181,6 +184,8 @@ export interface DemoDataset {
   /** What the demo's Proxmox VE, AdGuard Home and Hetzner say, and how they are set up. */
   infrastructure: FakeInfrastructure;
   sources: DemoSource[];
+  /** Invented; the demo runs no job that would send to them. */
+  channels: DemoChannel[];
   domains: DemoDomain[];
   /** What the demo's DNS answers; names not listed don't exist. */
   dns: Record<string, DnsAnswer>;
@@ -643,6 +648,26 @@ function infrastructure(): FakeInfrastructure {
 }
 
 /** The whole data set for `today`. */
+const CHANNELS: DemoChannel[] = [
+  {
+    kind: "ntfy",
+    name: "Phone",
+    enabled: true,
+    timeZone: "Europe/Vienna",
+    rules: DEFAULT_RULES,
+    settings: { url: "https://ntfy.example.com", topic: "home-alerts" },
+  },
+];
+
+export interface DemoChannel {
+  kind: ChannelKind;
+  name: string;
+  enabled: boolean;
+  timeZone: string;
+  rules: ChannelRules;
+  settings: Record<string, string>;
+}
+
 export function demoDataset({ today }: { today: string }): DemoDataset {
   return {
     owner: { name: "Alex", ...DEMO_LOGIN },
@@ -651,6 +676,7 @@ export function demoDataset({ today }: { today: string }): DemoDataset {
     main: home(today),
     infrastructure: infrastructure(),
     sources: SOURCES,
+    channels: CHANNELS,
     domains: [
       { name: "photos.example.com", expects: { service: "Photos" }, resolver: "192.0.2.12" },
       { name: "www.example.org", expects: { service: "Website" } },
