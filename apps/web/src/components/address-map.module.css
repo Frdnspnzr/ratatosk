@@ -1,0 +1,174 @@
+/*
+ * The colors of roles (docs/design.md). None is a status color or the accent, and they differ in
+ * lightness too, so they can be told apart with a color vision deficiency.
+ */
+.tile {
+  --role: color-mix(in srgb, var(--mantine-color-dark-4) 65%, var(--mantine-color-dark-5));
+  --ink: var(--mantine-color-dark-2);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-xs);
+  border: 1.5px solid transparent;
+  background-color: var(--role);
+  color: var(--ink);
+
+  &[data-role] {
+    --ink: var(--mantine-color-dark-9);
+    font-weight: 600;
+  }
+  &[data-role="gateway"] {
+    --role: #f08a1c;
+  }
+  &[data-role="router"] {
+    --role: #905508;
+    --ink: #fff;
+  }
+  &[data-role="access_point"] {
+    --role: #35d3f5;
+  }
+  &[data-role="switch"] {
+    --role: #16756f;
+    --ink: #fff;
+  }
+  &[data-role="storage"] {
+    --role: #c844b2;
+    --ink: #fff;
+  }
+  &[data-role="server"] {
+    --role: #2f97fb;
+  }
+  &[data-role="client"] {
+    --role: #9a9dac;
+  }
+  &[data-role="unknown"] {
+    --role: #5d587a;
+    --ink: #fff;
+  }
+
+  /* Handed out for a while: an outline. Everything else stays: filled. */
+  &[data-assignment="dynamic"] {
+    border-color: var(--role);
+    background-color: color-mix(in srgb, var(--role) 22%, var(--mantine-color-dark-6));
+    color: var(--mantine-color-text);
+  }
+
+  /* Fixed by the DHCP server: a folded corner. */
+  &[data-assignment="static_lease"]::after {
+    content: "";
+    position: absolute;
+    top: -1.5px;
+    right: -1.5px;
+    border: 5px solid;
+    border-color: var(--ink) var(--ink) transparent transparent;
+  }
+
+  &[data-gone] {
+    opacity: 0.55;
+  }
+
+  &[data-twice] {
+    outline: 2px solid var(--mantine-color-warning-filled);
+  }
+
+  &[data-reserved] {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--mantine-color-dark-5) 0 3px,
+      var(--mantine-color-dark-3) 3px 5px
+    );
+  }
+}
+
+.icon {
+  flex: none;
+}
+
+a.cell:hover > .tile {
+  filter: brightness(1.15);
+}
+
+.row {
+  display: grid;
+}
+
+.cell,
+.band {
+  --dhcp: #1d3a4f;
+}
+
+.cell {
+  height: 36px;
+  padding: 2px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 11px;
+  line-height: 1;
+  text-decoration: none;
+
+  /* The DHCP range is a band behind its addresses, so it shows behind used ones too. */
+  &[data-dhcp] {
+    background-color: var(--dhcp);
+
+    & > .tile:not([data-role], [data-reserved]) {
+      background-color: transparent;
+      color: var(--mantine-color-dark-1);
+    }
+  }
+  &[data-first] {
+    border-start-start-radius: var(--mantine-radius-sm);
+  }
+  &[data-last] {
+    border-end-end-radius: var(--mantine-radius-sm);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -1px;
+    border-radius: var(--mantine-radius-sm);
+  }
+}
+
+.band {
+  background-color: var(--dhcp);
+  border-radius: var(--mantine-radius-xs);
+}
+
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  height: 40px;
+  padding-inline: 2px;
+
+  &[data-collapsed] {
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+/* Only the rows in view exist. */
+.scroll {
+  max-height: max(20rem, calc(100dvh - 20rem));
+  overflow: auto;
+}
+
+.all {
+  position: relative;
+}
+
+.placed {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.legend {
+  gap: 6px var(--mantine-spacing-md);
+}

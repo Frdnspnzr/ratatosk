@@ -16,6 +16,10 @@ How the UI looks. Built with Mantine components and its theme
 - **Overview by layers.** The dashboard shows everything from the internet down to the services as one
   row per layer. Focusing a thing that is down keeps it and what it affects bright and dims the rest.
 - **Roles are pills**, wherever a device appears, always all of them.
+- **The address map has a color per role**, the only place where roles have one. None is a status
+  color or the accent, they differ in lightness as well as in hue, and an icon goes with each. The
+  form says how an address came about: filled, filled with a folded corner (static lease), outlined
+  (dynamic lease). The DHCP range is a band behind its addresses.
 - **The sidebar is the navigation**: Dashboard, then the groups Infrastructure, Network, Inventory and
   Setup, and the account menu at the bottom. On a phone it is a drawer. The areas are listed in
   [`sections.ts`](../apps/web/src/sections.ts); one that isn't built yet says what it will show and in

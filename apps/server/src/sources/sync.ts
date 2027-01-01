@@ -154,7 +154,12 @@ export async function recordReading(
   await storeObjects(tx, source, reading.objects, now);
   await tx
     .update(sources)
-    .set({ error: "", warnings: reading.warnings, lastSuccessAt: now })
+    .set({
+      error: "",
+      warnings: reading.warnings,
+      dhcpRanges: reading.dhcpRanges ?? [],
+      lastSuccessAt: now,
+    })
     .where(eq(sources.id, source.id));
   await applyPlacement(tx, source.workspaceId);
   await applyInterfaces(tx, source.workspaceId);

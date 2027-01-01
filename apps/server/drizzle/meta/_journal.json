@@ -71,6 +71,13 @@
       "when": 1798839883822,
       "tag": "0009_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798840825593,
+      "tag": "0010_dhcp_ranges",
+      "breakpoints": true
     }
   ]
 }

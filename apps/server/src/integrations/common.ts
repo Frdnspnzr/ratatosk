@@ -18,6 +18,8 @@ export interface SourceAccess {
 export interface Reading {
   objects: ReadObject[];
   warnings: string[];
+  /** DHCP servers: what they hand out, in the spelling of `formatAddressSpan`. */
+  dhcpRanges?: string[];
 }
 
 export const MAX_OBJECTS = 2000;

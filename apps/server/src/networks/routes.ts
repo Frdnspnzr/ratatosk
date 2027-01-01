@@ -1,5 +1,11 @@
 /** Networks (RAT-6): `/api/workspaces/:workspaceId/networks`. */
-import { formatCidr, parseCidr } from "@ratatosk/core";
+import {
+  formatAddressSpan,
+  formatCidr,
+  parseAddressSpan,
+  parseCidr,
+  spanInRanges,
+} from "@ratatosk/core";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -18,12 +24,30 @@ const range = z.string().transform((value, context) => {
   return z.NEVER;
 });
 
+const dhcpRange = z.string().transform((value, context) => {
+  const span = parseAddressSpan(value);
+  if (span) return formatAddressSpan(span);
+  context.addIssue({ code: "custom", message: "not addresses like 192.0.2.100-192.0.2.199" });
+  return z.NEVER;
+});
+
 const networkInput = z.object({
   name: z.string().trim().min(1).max(100),
   kind: z.enum(["lan", "provider", "vpn"]),
   ranges: z.array(range).max(32).default([]),
+  dhcpRanges: z.array(dhcpRange).max(32).default([]),
   vlanId: z.number().int().min(1).max(4094).nullable().default(null),
 });
+
+/** A DHCP server only hands out addresses of its network. */
+function assertDhcpRanges({ ranges, dhcpRanges }: z.output<typeof networkInput>) {
+  for (const text of dhcpRanges) {
+    const span = parseAddressSpan(text);
+    if (span && !spanInRanges(span, ranges)) {
+      throw conflict("dhcp_outside", `The DHCP range ${text} is not in an address range of it.`);
+    }
+  }
+}
 
 const builtIn = () => conflict("built_in", "The internet is built in and stays as it is.");
 
@@ -42,6 +66,7 @@ export function networkRoutes({
       jsonBody(networkInput),
       async (c) => {
         const workspaceId = c.get("workspace").id;
+        assertDhcpRanges(c.req.valid("json"));
         const [row] = await db
           .insert(networks)
           .values({ ...c.req.valid("json"), workspaceId })
@@ -64,6 +89,7 @@ export function networkRoutes({
             "Network",
           );
           if (network.kind === "internet") throw builtIn();
+          assertDhcpRanges(c.req.valid("json"));
           await tx.update(networks).set(c.req.valid("json")).where(eq(networks.id, network.id));
         });
         return c.body(null, 204);

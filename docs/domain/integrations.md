@@ -30,12 +30,12 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 
 ## Objects
 
-| Source       | Objects                                      | Delivers                                    |
-| ------------ | -------------------------------------------- | ------------------------------------------- |
-| Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk        |
-| AdGuard Home | DHCP leases                                  | addresses of a network, hostnames for scans |
-| Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage      |
-| Healthchecks | checks                                       | status                                      |
+| Source       | Objects                                      | Delivers                                                   |
+| ------------ | -------------------------------------------- | ---------------------------------------------------------- |
+| Proxmox VE   | cluster, nodes, virtual machines, containers | status, placement, CPU, memory, disk                       |
+| AdGuard Home | DHCP leases                                  | addresses and DHCP range of a network, hostnames for scans |
+| Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage                     |
+| Healthchecks | checks                                       | status                                                     |
 
 - An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
   storage), at most one per source and target. A Healthchecks check is assigned to a service,
@@ -96,6 +96,9 @@ by; one from SLAAC isn't in there and has to be entered.
 
 Its web address, user name and password. AdGuard Home has no read-only accounts, so a full login is
 stored.
+
+The IPv4 range its DHCP server hands out becomes the DHCP range of the network that covers it, as
+long as DHCP is enabled there.
 
 ## Hetzner
 

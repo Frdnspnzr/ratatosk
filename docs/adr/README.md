@@ -52,3 +52,4 @@ numbers are decisions that don't apply here. **0100 and up** are Ratatosk's own.
 | [0114](0114-ipv6-on-interfaces.md)                 | IPv6: ranges on interfaces, delivered addresses stay live      | Accepted |
 | [0115](0115-interfaces-from-sources.md)            | Interfaces come from the source as a whole                     | Accepted |
 | [0116](0116-notifications-from-state.md)           | Notifications come from the current status, queued per channel | Accepted |
+| [0117](0117-dhcp-ranges-from-sources.md)           | DHCP ranges: a source goes before what was entered             | Accepted |

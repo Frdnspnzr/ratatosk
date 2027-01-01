@@ -31,7 +31,10 @@ type InterfaceRow = Awaited<ReturnType<typeof loadInterfaces>>[number];
  * The device a found host already is: the one it was made into or assigned to, or one with its
  * MAC address. An address alone only counts where MAC addresses can't tell.
  */
-function knownDevice(host: HostRow, all: readonly InterfaceRow[]): string | null {
+export function knownDevice(
+  host: HostRow,
+  all: readonly Pick<InterfaceRow, "deviceId" | "mac" | "addresses">[],
+): string | null {
   if (host.deviceId) return host.deviceId;
   const byMac = all.find((entry) => entry.mac === host.mac);
   if (byMac) return byMac.deviceId;

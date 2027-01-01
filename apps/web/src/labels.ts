@@ -35,6 +35,24 @@ export const CONDITION_LABELS = {
 
 export const METHOD_LABELS = { static: "Static", dhcp: "DHCP" } as const;
 
+/** The one role an address is shown by on the address map. */
+export const MAP_ROLE_LABELS = {
+  gateway: "Gateway",
+  router: "Router",
+  access_point: "Access point",
+  switch: "Switch",
+  storage: "Storage",
+  server: "Server",
+  client: "Client",
+  unknown: "Unknown",
+} as const;
+
+export const ASSIGNMENT_LABELS = {
+  static: "Static",
+  static_lease: "Static lease",
+  dynamic: "Dynamic lease",
+} as const;
+
 /** `LABELS` as the data of a Mantine select. */
 export const options = <T extends string>(labels: Record<T, string>) =>
   (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));

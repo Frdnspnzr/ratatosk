@@ -52,6 +52,10 @@ const lengthFormat = new Intl.NumberFormat(LOCALE, {
 /** A length stored in centimetres: `formatLength(250)` → "2.5 m". */
 export const formatLength = (centimetres: number) => lengthFormat.format(centimetres / 100);
 
+const numberFormat = new Intl.NumberFormat(LOCALE);
+/** A count: `formatNumber(65536)` → "65,536". */
+export const formatNumber = (value: number | bigint) => numberFormat.format(value);
+
 export const formatPercent = (value: number) => `${Math.round(value)} %`;
 
 const byteFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });

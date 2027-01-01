@@ -6,6 +6,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api.ts";
+import { AddressMaps } from "../components/address-map.tsx";
 import { NetworkModal } from "../components/network-form.tsx";
 import {
   DeleteButton,
@@ -201,6 +202,7 @@ function Details({ inventory, network }: { inventory: Inventory; network: Networ
             ))}
         </Group>
       )}
+      <AddressMaps inventory={inventory} network={network} />
       {rows.length === 0 ? (
         <Empty>No device is in this network yet.</Empty>
       ) : (

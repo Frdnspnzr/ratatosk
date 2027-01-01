@@ -3,7 +3,7 @@
  * pages, filters, warnings and the search work from it) and the changes of each area.
  */
 import { type CheckState, currentState, judgeDomain } from "@ratatosk/core";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { authMiddleware, SessionEnv } from "../auth/middleware.ts";
 import { checkRoutes } from "../checks/routes.ts";
@@ -16,6 +16,7 @@ import {
   connectionPoints,
   connections,
   devices,
+  discoveredHosts,
   domains,
   hardware,
   interfaces,
@@ -23,6 +24,7 @@ import {
   networks,
   serviceStorages,
   services,
+  sources,
   storages,
   wifiAccessPoints,
   wifis,
@@ -37,6 +39,7 @@ import { heartbeatRoutes } from "../heartbeat/routes.ts";
 import type { SecretBox } from "../lib/secret-box.ts";
 import { locationRoutes } from "../locations/routes.ts";
 import { monitoringRoutes } from "../monitoring/routes.ts";
+import { dhcpOf, seenAddresses } from "../networks/addresses.ts";
 import { networkRoutes } from "../networks/routes.ts";
 import { notificationRoutes } from "../notifications/routes.ts";
 import { serviceRoutes } from "../services/routes.ts";
@@ -100,6 +103,8 @@ export function inventoryRoutes({
         storageRows,
         useRows,
         domainRows,
+        hostRows,
+        sourceRows,
       ] = await Promise.all([
         db
           .select({ id: locations.id, name: locations.name })
@@ -112,6 +117,7 @@ export function inventoryRoutes({
             name: networks.name,
             kind: networks.kind,
             ranges: networks.ranges,
+            dhcpRanges: networks.dhcpRanges,
             vlanId: networks.vlanId,
           })
           .from(networks)
@@ -239,6 +245,16 @@ export function inventoryRoutes({
           .from(domains)
           .where(eq(domains.workspaceId, id))
           .orderBy(asc(domains.name), asc(domains.id)),
+        db
+          .select()
+          .from(discoveredHosts)
+          .where(eq(discoveredHosts.workspaceId, id))
+          .orderBy(desc(discoveredHosts.lastSeenAt), asc(discoveredHosts.id)),
+        db
+          .select({ name: sources.name, dhcpRanges: sources.dhcpRanges })
+          .from(sources)
+          .where(eq(sources.workspaceId, id))
+          .orderBy(asc(sources.createdAt), asc(sources.id)),
       ]);
       const documented = {
         devices: deviceRows,
@@ -247,6 +263,7 @@ export function inventoryRoutes({
         networks: networkRows,
         objects,
       };
+      const seen = seenAddresses(documented, hostRows);
       const sourcesOf = (thingId: string) =>
         assignedTo(objects, thingId).map((object) => ({
           objectId: object.id,
@@ -262,7 +279,13 @@ export function inventoryRoutes({
           : { type: "point" as const, id: pointId as string };
       return c.json({
         locations: locationRows,
-        networks: networkRows,
+        networks: networkRows.map((network) => ({
+          ...network,
+          /** What its DHCP server hands out, and the source that says so, if one does. */
+          dhcp: dhcpOf(network, networkRows, sourceRows),
+          /** Addresses sources and scans know, documented or not. */
+          seen: seen.get(network.id) ?? [],
+        })),
         devices: deviceRows.map((device) => ({
           ...device,
           interfaces: interfaceRows

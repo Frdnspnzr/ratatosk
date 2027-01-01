@@ -106,6 +106,8 @@ export interface DemoNetwork {
   name: string;
   kind: Exclude<NetworkKind, "internet">;
   ranges: string[];
+  /** Where no source says it. */
+  dhcpRanges?: string[];
 }
 
 export interface DemoHardware {
@@ -239,6 +241,13 @@ function home(today: string): DemoWorkspace {
     networks: [
       { name: "LAN", kind: "lan", ranges: ["192.0.2.0/24", "2001:db8:1::/64"] },
       { name: "VPN", kind: "vpn", ranges: ["198.51.100.0/24"] },
+      {
+        name: "Lab overlay",
+        kind: "vpn",
+        // Big enough for a shortened address map.
+        ranges: ["198.18.0.0/16"],
+        dhcpRanges: ["198.18.8.0-198.18.11.255"],
+      },
       { name: "Cloud network", kind: "provider", ranges: ["203.0.113.0/24"] },
     ],
     hardware: [
@@ -371,6 +380,7 @@ function home(today: string): DemoWorkspace {
         notes: "Under the desk. Wake-on-LAN is enabled.",
         interfaces: [
           { network: "LAN", name: "vmbr0", mac: mac("08"), addresses: [lan("192.0.2.8")] },
+          { network: "Lab overlay", name: "overlay0", addresses: [lan("198.18.0.8")] },
         ],
       },
       {
@@ -380,6 +390,7 @@ function home(today: string): DemoWorkspace {
         location: HOME,
         interfaces: [
           { network: "LAN", name: "vmbr0", mac: mac("09"), addresses: [lan("192.0.2.9")] },
+          { network: "Lab overlay", name: "overlay0", addresses: [lan("198.18.0.9")] },
         ],
       },
       {
@@ -422,6 +433,7 @@ function home(today: string): DemoWorkspace {
             addresses: [lan("192.0.2.21", "dhcp")],
           },
           { network: "VPN", addresses: [lan("198.51.100.21")] },
+          { network: "Lab overlay", addresses: [lan("198.18.8.21", "dhcp")] },
         ],
       },
       {
@@ -451,6 +463,7 @@ function home(today: string): DemoWorkspace {
             addresses: [lan("203.0.113.20")],
           },
           { network: "VPN", addresses: [lan("198.51.100.20")] },
+          { network: "Lab overlay", addresses: [lan("198.18.64.20")] },
         ],
       },
     ],
@@ -619,8 +632,11 @@ function infrastructure(): FakeInfrastructure {
         "stopped",
       ),
     ],
+    dhcpRange: { start: "192.0.2.20", end: "192.0.2.199" },
     leases: [
+      lease("03", 3, "mesh", true),
       lease("05", 5, "nas", true),
+      lease("22", 22, "console", true),
       lease("21", 21, "laptop"),
       { ...lease("21", 50, "phone"), mac: PHONE_MAC },
       lease("61", 61, "doorbell"),
