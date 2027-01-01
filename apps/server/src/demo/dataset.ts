@@ -350,6 +350,20 @@ function home(today: string): DemoWorkspace {
         interfaces: [],
       },
       {
+        name: "wallbox",
+        form: "physical",
+        roles: ["appliance"],
+        location: HOME,
+        interfaces: [{ network: "LAN", mac: mac("35"), addresses: [lan("192.0.2.35")] }],
+      },
+      {
+        name: "3d-printer",
+        form: "physical",
+        roles: ["appliance"],
+        location: HOME,
+        interfaces: [{ network: "LAN", mac: mac("36"), addresses: [lan("192.0.2.36")] }],
+      },
+      {
         name: "console",
         form: "physical",
         roles: ["client"],
@@ -523,6 +537,8 @@ function home(today: string): DemoWorkspace {
       ping("nas", "192.0.2.5"),
       ping("pve1", "192.0.2.8"),
       ping("pve2", "192.0.2.9"),
+      ping("wallbox", "192.0.2.35"),
+      ping("3d-printer", "192.0.2.36"),
       ping("apphost", "192.0.2.10"),
       {
         device: "media",

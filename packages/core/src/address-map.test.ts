@@ -41,6 +41,8 @@ describe("mapRoleOf", () => {
     expect(mapRoleOf(["switch", "access_point"], false)).toBe("access_point");
     expect(mapRoleOf(["server", "storage"], false)).toBe("storage");
     expect(mapRoleOf(["client", "server"], false)).toBe("server");
+    expect(mapRoleOf(["client", "appliance"], false)).toBe("appliance");
+    expect(mapRoleOf(["appliance", "server"], false)).toBe("server");
     expect(mapRoleOf([], false)).toBe("unknown");
   });
 });

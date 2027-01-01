@@ -10,6 +10,7 @@ export const ROLE_HINTS = {
 export const DEVICE_ROLE_LABELS = {
   server: "Server",
   client: "Client",
+  appliance: "Appliance",
   router: "Router",
   internet_gateway: "Internet gateway",
   switch: "Switch",
@@ -43,6 +44,7 @@ export const MAP_ROLE_LABELS = {
   switch: "Switch",
   storage: "Storage",
   server: "Server",
+  appliance: "Appliance",
   client: "Client",
   unknown: "Unknown",
 } as const;

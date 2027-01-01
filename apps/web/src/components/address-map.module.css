@@ -42,6 +42,9 @@
   &[data-role="server"] {
     --role: #2f97fb;
   }
+  &[data-role="appliance"] {
+    --role: #f7bfe0;
+  }
   &[data-role="client"] {
     --role: #9a9dac;
   }

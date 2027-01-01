@@ -21,6 +21,7 @@ export const MAP_ROLES = [
   "switch",
   "storage",
   "server",
+  "appliance",
   "client",
   "unknown",
 ] as const;

@@ -6,6 +6,7 @@ export type DeviceForm = (typeof DEVICE_FORMS)[number];
 export const DEVICE_ROLES = [
   "server",
   "client",
+  "appliance",
   "router",
   "internet_gateway",
   "switch",

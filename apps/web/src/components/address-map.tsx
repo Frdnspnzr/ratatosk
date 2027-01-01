@@ -37,6 +37,7 @@ import {
   IconAccessPoint,
   IconDatabase,
   IconDeviceLaptop,
+  IconPlug,
   IconQuestionMark,
   IconRouter,
   IconServer,
@@ -59,6 +60,7 @@ const ROLE_ICONS: Record<MapRole, typeof IconWorld> = {
   switch: IconSwitch3,
   storage: IconDatabase,
   server: IconServer,
+  appliance: IconPlug,
   client: IconDeviceLaptop,
   unknown: IconQuestionMark,
 };
