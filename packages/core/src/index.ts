@@ -6,6 +6,7 @@ export * from "./integrations.ts";
 export * from "./inventory.ts";
 export * from "./money.ts";
 export * from "./net.ts";
+export * from "./notifications.ts";
 export * from "./password.ts";
 export * from "./probe.ts";
 export * from "./search.ts";

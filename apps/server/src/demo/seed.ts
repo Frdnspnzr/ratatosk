@@ -12,7 +12,15 @@ import {
 import { eq } from "drizzle-orm";
 import { recordResults } from "../checks/probe.ts";
 import type { Database } from "../db/client.ts";
-import { checks, metricHours, metricSamples, probes, scans, sourceObjects } from "../db/schema.ts";
+import {
+  checks,
+  metricHours,
+  metricSamples,
+  notificationChannels,
+  probes,
+  scans,
+  sourceObjects,
+} from "../db/schema.ts";
 import { recordScan } from "../discovery/scans.ts";
 import { refreshStatuses } from "../monitoring/status.ts";
 import { type DemoDataset, type DemoWorkspace, demoAnswer } from "./dataset.ts";
@@ -114,6 +122,7 @@ export async function seedDemo({
     await seedResults({ db, id: own.id, dataset });
     await seedSources({ db, client: owner, id: own.id, dataset });
     await seedDomains({ client: owner, id: own.id, dataset });
+    await seedChannels({ db, client: owner, id: own.id, dataset });
     return { workspaces: 1 };
   }
 
@@ -123,6 +132,7 @@ export async function seedDemo({
   await seedResults({ db, id: main.id, dataset });
   await seedSources({ db, client: owner, id: main.id, dataset });
   await seedDomains({ client: owner, id: main.id, dataset });
+  await seedChannels({ db, client: owner, id: main.id, dataset });
   const second = await createWorkspace(owner, dataset.second);
   await seedWorkspace({ client: owner, id: second.id, workspace: dataset.second, log });
 
@@ -278,6 +288,27 @@ async function seedWorkspace({
       config,
     });
   }
+}
+
+/** The channels, set up through the API, with a message that "got through" a while ago. */
+async function seedChannels({
+  db,
+  client,
+  id,
+  dataset,
+}: {
+  db: Database;
+  client: ApiClient;
+  id: string;
+  dataset: DemoDataset;
+}) {
+  for (const channel of dataset.channels) {
+    await call(client, "POST", `/workspaces/${id}/notifications/channels`, channel);
+  }
+  await db
+    .update(notificationChannels)
+    .set({ lastSuccessAt: new Date(Date.now() - 3 * 3_600_000) })
+    .where(eq(notificationChannels.workspaceId, id));
 }
 
 async function seedDomains({

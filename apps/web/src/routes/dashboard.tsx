@@ -12,10 +12,12 @@ import {
   type Inventory,
   type StatusReport,
   serviceLabel,
+  useIsOwner,
   useStatus,
   useWorkspaceId,
 } from "../inventory.ts";
 import { STATUS_LABELS } from "../labels.ts";
+import { useChannels } from "../notifications.ts";
 
 type Status = keyof typeof STATUS_LABELS;
 interface Thing {
@@ -154,10 +156,32 @@ export function DashboardPage() {
     <Stack gap="lg">
       <PageHeader title="Dashboard" />
       {isError && <ErrorAlert>The status could not be loaded.</ErrorAlert>}
+      <FailingChannels />
       <WithInventory>
         {(inventory) => (report ? <Overview inventory={inventory} report={report} /> : null)}
       </WithInventory>
     </Stack>
+  );
+}
+
+/** Owners hear when notifications don't get through: nothing else would tell them. */
+function FailingChannels() {
+  const workspaceId = useWorkspaceId();
+  const channels = useChannels(useIsOwner());
+  const failing = channels.data?.channels.filter((channel) => channel.failing) ?? [];
+  if (failing.length === 0) return null;
+  return (
+    <ErrorAlert>
+      Notifications don't get through: {failing.map((channel) => channel.name).join(", ")}.{" "}
+      <Anchor
+        size="sm"
+        renderRoot={(props) => (
+          <Link to="/workspaces/$workspaceId/notifications" params={{ workspaceId }} {...props} />
+        )}
+      >
+        See why
+      </Anchor>
+    </ErrorAlert>
   );
 }
 

@@ -38,6 +38,7 @@ import type { SecretBox } from "../lib/secret-box.ts";
 import { locationRoutes } from "../locations/routes.ts";
 import { monitoringRoutes } from "../monitoring/routes.ts";
 import { networkRoutes } from "../networks/routes.ts";
+import { notificationRoutes } from "../notifications/routes.ts";
 import { serviceRoutes } from "../services/routes.ts";
 import type { SourceConnector } from "../sources/connect.ts";
 import { deliveredInterface, shownAddresses } from "../sources/interfaces.ts";
@@ -356,5 +357,6 @@ export function inventoryRoutes({
     .route("/", wifiRoutes({ db, mw }))
     .route("/", sourceRoutes({ db, now, mw, secrets, connector }))
     .route("/", domainRoutes({ db, now, mw, dns }))
-    .route("/", heartbeatRoutes({ db, now, mw, fetch: outgoing }));
+    .route("/", heartbeatRoutes({ db, now, mw, fetch: outgoing }))
+    .route("/", notificationRoutes({ db, now, mw, secrets, fetch: outgoing }));
 }

@@ -37,7 +37,7 @@ Register consumers first so shutdown drains producers first.
 
 If startup fails, the runner stops that group and calls `inProcess(true, onStop)`.
 Return the same API and register timer cleanup with `onStop`. With `BACKGROUND_JOBS=false`
-(the demo), `inProcess(false, onStop)` handles explicit requests only, without timers.
+(the demo, which therefore never sends a notification), `inProcess(false, onStop)` handles explicit requests only, without timers.
 Tests can inject that API via `createTestApp(db, { deps })` or `createWorld(database, { deps })`.
 
 For timestamps in the UI, `formatRelative(value, now)` (`apps/web/src/format.ts`) formats the
@@ -66,6 +66,7 @@ apps/
       clusters/ services/ checks/ storages/
                      changes; checks/probe.ts is the probe's side of checks (ADR 0108)
       monitoring/    status of everything, its history, pausing (ADR 0104)
+      notifications/ channels, what is due and sending it; one module per kind (ADR 0116)
       domains/       DNS names and where they should point (ADR 0113)
       heartbeat/     telling a ping URL that the app and its jobs work
       sources/       sources, their objects, assignment and metric history (ADR 0109)
@@ -123,7 +124,8 @@ docs/                you are here
 - **Configuration**: environment only for infrastructure (`APP_URL`, `DATABASE_URL`,
   `APP_SECRET`, …, see `.env.example`). Everything else — credentials for external services,
   schedules, monitoring URLs — is stored in the database and edited in the UI.
-- **Secrets at rest**: credentials we must store (API keys of external services) are encrypted
+- **Secrets at rest**: credentials we must store (API keys of external services, tokens of
+  notification channels) are encrypted
   with AES-256-GCM using a key derived from `APP_SECRET` (`lib/secret-box.ts`), as are the TOTP
   secrets.
 
@@ -187,7 +189,7 @@ See [ADR 0007](adr/0007-authentication-with-better-auth.md):
   (`/api/invitations/:token`, `…/sign-up`). `/api/admin/*` additionally needs the **instance
   owner**.
 - **Outgoing requests to user-supplied addresses** (integrations, checks, a domain's resolver, the
-  heartbeat) reach the local network on
+  heartbeat, notification channels) reach the local network on
   purpose: that is where the infrastructure is. Only the workspace's owner can configure them. A
   hosted version would need a guard here, or run them only on the customer's probe.
 - **Workspace routes** (`/api/workspaces/:workspaceId/...`) use `requireWorkspaceRole(minimum)`

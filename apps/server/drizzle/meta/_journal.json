@@ -64,6 +64,13 @@
       "when": 1798672441995,
       "tag": "0008_healthchecks_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798839883822,
+      "tag": "0009_notifications",
+      "breakpoints": true
     }
   ]
 }

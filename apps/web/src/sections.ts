@@ -4,6 +4,7 @@
  * over `/$section`) and `planned` is removed.
  */
 import {
+  IconBell,
   IconBox,
   IconCpu,
   IconDatabase,
@@ -27,6 +28,8 @@ export interface Section {
   path: string;
   label: string;
   icon: TablerIcon;
+  /** Only the workspace's owners see it. */
+  ownerOnly?: boolean;
   planned?: { text: string; milestone: string };
 }
 
@@ -120,6 +123,7 @@ export const SECTION_GROUPS: { label: string; sections: Section[] }[] = [
         label: "Integrations",
         icon: IconPlugConnected,
       },
+      { path: "notifications", label: "Notifications", icon: IconBell, ownerOnly: true },
       { path: "settings", label: "Settings", icon: IconSettings },
     ],
   },

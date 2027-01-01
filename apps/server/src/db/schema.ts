@@ -4,6 +4,8 @@
  * - Platform tables (users, auth, workspaces, invitations) come first, domain tables after them.
  */
 import {
+  CHANNEL_KINDS,
+  type ChannelRules,
   type CheckConfig,
   CONNECTION_KINDS,
   CONNECTION_POINT_KINDS,
@@ -14,6 +16,7 @@ import {
   HARDWARE_CONDITIONS,
   type InterfaceAddress,
   METRICS,
+  type Message,
   NETWORK_KINDS,
   type ObjectState,
   type ProbeInterface,
@@ -670,6 +673,8 @@ export const thingStatuses = pgTable("thing_statuses", {
   thingId: uuid().primaryKey(),
   workspaceId: workspaceId(),
   status: status(),
+  /** Since when it has had it. */
+  since: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Every change of status, kept forever. The thing may be gone, so its name is copied. */
@@ -795,4 +800,60 @@ export const metricHours = pgTable(
     samples: integer().notNull(),
   },
   (t) => [primaryKey({ columns: [t.deviceId, t.metric, t.at] }), index().on(t.at)],
+);
+
+export const channelKind = pgEnum("channel_kind", CHANNEL_KINDS);
+
+/** Where notifications go, with its own rules (GLOSSARY.md, ADR 0116). */
+export const notificationChannels = pgTable(
+  "notification_channels",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    kind: channelKind().notNull(),
+    name: text().notNull(),
+    enabled: boolean().notNull(),
+    timeZone: text().notNull(),
+    rules: jsonb().$type<ChannelRules>().notNull(),
+    /** What the kind needs, without the credential; its module validates it. */
+    settings: jsonb().$type<Record<string, unknown>>().notNull(),
+    /** The credential, sealed with `SecretBox`; empty without one. Never sent to a browser. */
+    secret: freeText(),
+    lastSuccessAt: timestamp({ withTimezone: true }),
+    lastErrorAt: timestamp({ withTimezone: true }),
+    lastError: freeText(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** What a channel has reported and what hasn't ended. The thing may be gone. */
+export const notificationProblems = pgTable(
+  "notification_problems",
+  {
+    workspaceId: workspaceId(),
+    channelId: uuid()
+      .notNull()
+      .references(() => notificationChannels.id, { onDelete: "cascade" }),
+    thingId: uuid().notNull(),
+    status: status().notNull(),
+    since: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.thingId] }), index().on(t.workspaceId)],
+);
+
+/** Messages waiting to be sent, oldest first. */
+export const notificationMessages = pgTable(
+  "notification_messages",
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    channelId: uuid()
+      .notNull()
+      .references(() => notificationChannels.id, { onDelete: "cascade" }),
+    message: jsonb().$type<Message>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.channelId, t.createdAt), index().on(t.workspaceId)],
 );
