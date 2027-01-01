@@ -373,6 +373,8 @@ export const networks = pgTable(
     kind: networkKind().notNull(),
     /** CIDR ranges, IPv4 and IPv6. */
     ranges: text().array().notNull(),
+    /** What its DHCP server hands out, like `192.0.2.100-192.0.2.199`, unless a source says it. */
+    dhcpRanges: text().array().notNull().default(sql`'{}'`),
     vlanId: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -709,6 +711,8 @@ export const sources = pgTable(
     secret: text().notNull(),
     /** SHA-256 of the certificate to accept; null: it has to be valid. */
     fingerprint: text(),
+    /** What the DHCP server it reads hands out, as of the last successful read (ADR 0117). */
+    dhcpRanges: text().array().notNull().default(sql`'{}'`),
     /** What the last successful read pointed out. */
     warnings: text().array().notNull().default(sql`'{}'`),
     /** Why the last read failed; empty after a successful one. */

@@ -1,3 +1,4 @@
+export * from "./address-map.ts";
 export * from "./app.ts";
 export * from "./checks.ts";
 export * from "./discovery.ts";

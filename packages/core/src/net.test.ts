@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   addressWarnings,
   compareAddresses,
+  formatAddressSpan,
   inRanges,
   isPrivateMac,
   matchesAddress,
   normalizeInterfaceAddress,
   normalizeIp,
   normalizeMac,
+  parseAddressSpan,
   parseCidr,
+  spanInRanges,
 } from "./net.ts";
 
 describe("addresses", () => {
@@ -139,5 +142,35 @@ describe("finding by address", () => {
 
   it("doesn't take the start of an IPv4 address for a MAC address", () => {
     expect(matchesAddress("10.0.0", ["192.0.2.1"], ["10:00:5e:00:53:01"])).toBe(false);
+  });
+});
+
+describe("address spans", () => {
+  const canonical = (text: string) => {
+    const span = parseAddressSpan(text);
+    return span && formatAddressSpan(span);
+  };
+
+  it("are written from one address to another, or to a last number", () => {
+    expect(canonical(" 192.0.2.100 - 192.0.2.199 ")).toBe("192.0.2.100-192.0.2.199");
+    expect(canonical("192.0.2.100–199")).toBe("192.0.2.100-192.0.2.199");
+    expect(canonical("2001:db8::10-2001:0db8::ff")).toBe("2001:db8::10-2001:db8::ff");
+    for (const wrong of [
+      "192.0.2.100",
+      "192.0.2.199-192.0.2.100",
+      "192.0.2.100-300",
+      "192.0.2.1-2001:db8::1",
+      "192.0.2.1-2-3",
+      "-",
+    ]) {
+      expect(canonical(wrong)).toBeNull();
+    }
+  });
+
+  it("have to be in one range completely", () => {
+    const span = parseAddressSpan("192.0.2.100-199");
+    if (!span) throw new Error("not parsed");
+    expect(spanInRanges(span, ["198.51.100.0/24", "192.0.2.0/24"])).toBe(true);
+    expect(spanInRanges(span, ["192.0.2.0/25", "192.0.2.128/25"])).toBe(false);
   });
 });
