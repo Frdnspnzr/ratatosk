@@ -54,6 +54,10 @@ export function SourceModal({
   const check = useMutation({
     mutationFn: () =>
       send<Certificate>(sources.certificate.$post({ param: { workspaceId }, json: { url } })),
+    // Nothing to pin: a pin would only break at the next renewal.
+    onSuccess: ({ trusted }) => {
+      if (trusted) setFingerprint(null);
+    },
   });
   const test = useMutation({
     mutationFn: () =>

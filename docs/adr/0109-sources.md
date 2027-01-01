@@ -23,4 +23,6 @@ with self-signed certificates are trusted, and how delivered values live next to
 
 - A source in a network only the probe reaches can't be read yet.
 - A source forgetting something never removes what a person entered.
-- A renewed self-signed certificate has to be accepted again.
+- A renewed self-signed certificate has to be accepted again. The stored credential stays for that,
+  and for going back to normal verification, as long as the address stays. It is asked for again
+  when a verified source gets pinned.

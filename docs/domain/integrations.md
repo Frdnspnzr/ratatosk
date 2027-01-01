@@ -24,8 +24,12 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
   that one. What the list and the settings say about an integration is in
   [`integrations.tsx`](../../apps/web/src/integrations.tsx).
 - A source is saved only if it can be read. The credential is stored encrypted, never returned, and
-  only reused while kind, address, user and certificate stay as they were.
-- A certificate that can't be verified is accepted by pinning its SHA-256 fingerprint.
+  only reused while kind, address and user stay as they were.
+- A certificate that can't be verified is accepted by pinning its SHA-256 fingerprint. After a
+  renewal, edit the source, check the certificate and accept the new one; the credential stays.
+  Pinning a source that was verified until then asks for the credential again.
+- Certificates that renew themselves (ACME) from your own CA shouldn't be pinned:
+  [give the app the CA](../operations/deployment.md#your-own-certificate-authority).
 - A source that can't be read keeps its objects and shows why. After an error, or five minutes
   without a successful read, everything it says is Unknown.
 

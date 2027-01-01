@@ -62,13 +62,14 @@ const few = [
 
 let role = "owner";
 let objects: ReturnType<typeof object>[] = few;
+let fingerprint: string | null = null;
 const writes: { path: string; body: unknown }[] = [];
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const { pathname } = new URL(String(input), "http://localhost");
   if ((init?.method ?? "GET") !== "GET") {
     writes.push({ path: pathname, body: JSON.parse(String(init?.body ?? "null")) });
-    return respond({});
+    return respond(pathname.endsWith("/certificate") ? { trusted: true } : {});
   }
   switch (pathname) {
     case "/api/me":
@@ -105,7 +106,10 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       });
     case "/api/workspaces/w1/sources":
       return respond({
-        sources: [source("s1", "proxmox", "Lab"), source("s2", "adguard", "AdGuard")],
+        sources: [
+          { ...source("s1", "proxmox", "Lab"), username: "ratatosk@pve!read", fingerprint },
+          source("s2", "adguard", "AdGuard"),
+        ],
       });
     case "/api/workspaces/w1/source-objects":
       return respond({ objects });
@@ -138,6 +142,7 @@ const names = async () =>
 beforeEach(() => {
   role = "owner";
   objects = few;
+  fingerprint = null;
   writes.length = 0;
   queryClient.clear();
   vi.stubGlobal("fetch", fakeFetch);
@@ -179,6 +184,21 @@ describe("adding a source", () => {
       "toaster",
     );
     expect(screen.getByText("No integration matches “toaster”.")).toBeTruthy();
+  });
+});
+
+describe("editing a source", () => {
+  it("drops the pin once the certificate can be verified", async () => {
+    fingerprint = Array(32).fill("AA").join(":");
+    openPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Lab" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Lab" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Check the certificate" }));
+    expect(await within(dialog).findByText("The certificate is valid.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toMatchObject({ fingerprint: null });
   });
 });
 
