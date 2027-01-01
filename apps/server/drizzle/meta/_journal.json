@@ -78,6 +78,13 @@
       "when": 1798840825593,
       "tag": "0010_dhcp_ranges",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798841142219,
+      "tag": "0011_tailscale",
+      "breakpoints": true
     }
   ]
 }

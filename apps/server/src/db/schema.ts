@@ -705,7 +705,7 @@ export const sources = pgTable(
     kind: sourceKind().notNull(),
     name: text().notNull(),
     url: text().notNull(),
-    /** Proxmox: the token id. AdGuard Home: the user name. Hetzner: empty. */
+    /** Proxmox: the token id. AdGuard Home: the user name. Tailscale: the client id. Else empty. */
     username: text().notNull(),
     /** Token secret or password, sealed with `SecretBox`. Never sent to a browser. */
     secret: text().notNull(),

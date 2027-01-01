@@ -9,6 +9,7 @@ import {
   IconHeartbeat,
   IconServer2,
   IconShieldCheck,
+  IconTopologyStar3,
   type TablerIcon,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -83,5 +84,18 @@ export const INTEGRATIONS: Record<SourceKind, Integration> = {
     // The hosted service is the usual one; a self-hosted address replaces it.
     address: { placeholder: "https://healthchecks.io", initial: "https://healthchecks.io" },
     secret: "API key (read-only)",
+  },
+  tailscale: {
+    icon: IconTopologyStar3,
+    description: "Tailscale addresses of your devices",
+    keywords: "vpn tailnet wireguard mesh overlay",
+    hint: (
+      <Text size="sm" c="dimmed">
+        In the admin console, under Settings, Trust credentials, create an OAuth client with only
+        the scope <Code>devices:core:read</Code>. It covers one tailnet; add a source for each.
+      </Text>
+    ),
+    username: { label: "Client ID" },
+    secret: "Client secret",
   },
 };

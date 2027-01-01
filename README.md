@@ -10,8 +10,8 @@ carries messages between its ends.
 
 **Status:** early development. Accounts, deployment and updates work, and so does the inventory:
 devices, networks, hardware, locations and a scan of your own network. So do clusters, services and
-monitoring with ping, TCP and HTTP checks on a dashboard, Proxmox VE, AdGuard Home, Hetzner and
-Healthchecks as sources, and domains that are watched against where they should point. The goal is in
+monitoring with ping, TCP and HTTP checks on a dashboard, Proxmox VE, AdGuard Home, Hetzner,
+Healthchecks and Tailscale as sources, and domains that are watched against where they should point. The goal is in
 [docs/vision.md](docs/vision.md).
 
 ## Quick start (Docker)

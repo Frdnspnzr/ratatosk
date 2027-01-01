@@ -25,6 +25,19 @@ describe("suggestMatch", () => {
     const twice = [...devices, { id: "c", name: "web", macs: [] }];
     expect(suggestMatch({ name: "web", macs: [] }, twice)).toBeNull();
   });
+
+  it("goes by addresses before the name, skipping what several have", () => {
+    const addressed = [
+      { id: "a", name: "nas", macs: [], addresses: ["100.64.0.5", "192.0.2.5", "172.17.0.1"] },
+      { id: "b", name: "web", macs: [], addresses: ["192.0.2.6", "172.17.0.1"] },
+    ];
+    const match = (...addresses: string[][]) =>
+      suggestMatch({ name: "web", macs: [], addresses }, addressed);
+    expect(match(["100.64.0.5"], ["192.0.2.6"])).toBe("a");
+    expect(match(["100.64.0.9"], ["192.0.2.5"])).toBe("a");
+    expect(match([], ["172.17.0.1"])).toBe("b");
+    expect(match([], ["192.0.2.5", "192.0.2.6"])).toBe("b");
+  });
 });
 
 describe("thresholds", () => {

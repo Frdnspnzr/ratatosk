@@ -6,6 +6,8 @@ import type { ReadObject } from "@ratatosk/core";
 
 /** A read that failed; `message` is shown to the user and never contains the credential. */
 export class SourceError extends Error {}
+/** The credential isn't valid, or not for this. */
+export class RefusedError extends SourceError {}
 
 export interface SourceAccess {
   /** Without a trailing slash. */
@@ -34,19 +36,40 @@ export const cleanText = (value: unknown) =>
         .slice(0, 253)
     : "";
 
-export async function getJson(
-  { url, fetch }: SourceAccess,
+export const getJson = (
+  access: SourceAccess,
   path: string,
   /** The `authorization` header, or whatever headers carry the credential. */
   credential: string | Record<string, string>,
+) =>
+  askJson(access, path, {
+    headers: typeof credential === "string" ? { authorization: credential } : credential,
+  });
+
+/**
+ * Exchanges an OAuth client (id and secret) for a short-lived token. The only request that isn't a
+ * `GET` (ADR 0118): it changes nothing there.
+ */
+export const requestToken = (access: SourceAccess, path: string) =>
+  askJson(access, path, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: access.username,
+      client_secret: access.secret,
+    }),
+  });
+
+async function askJson(
+  { url, fetch }: SourceAccess,
+  path: string,
+  init: { method?: "POST"; headers?: Record<string, string>; body?: URLSearchParams },
 ): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(`${url}${path}`, {
-      headers: {
-        ...(typeof credential === "string" ? { authorization: credential } : credential),
-        accept: "application/json",
-      },
+      ...init,
+      headers: { ...init.headers, accept: "application/json" },
       // A redirect would carry the credential somewhere else.
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -55,8 +78,8 @@ export async function getJson(
     if (error instanceof SourceError) throw error;
     throw new SourceError(`Couldn't reach it: ${reason(error)}`);
   }
-  if (res.status === 401) throw new SourceError("The credential was not accepted.");
-  if (res.status === 403) throw new SourceError(`Not allowed to read ${path}.`);
+  if (res.status === 401) throw new RefusedError("The credential was not accepted.");
+  if (res.status === 403) throw new RefusedError(`Not allowed to read ${path}.`);
   if (res.status === 429) throw new SourceError("Too many requests: it asks to wait.");
   if (!res.ok) throw new SourceError(`${path} answered ${res.status}.`);
   try {

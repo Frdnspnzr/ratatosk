@@ -26,6 +26,8 @@ export interface FakeInfrastructure {
   dhcpRange?: { start: string; end: string };
   hetzner?: FakeHetzner;
   healthchecks?: { name: string; status: string }[];
+  /** `endpoints` without ports. */
+  tailscale?: { id: string; name: string; addresses: string[]; endpoints: string[] }[];
 }
 
 export interface FakeHetzner {
@@ -214,6 +216,22 @@ export function fakeFetch(world: FakeInfrastructure): typeof fetch {
           name,
           status,
           unique_key: `key-${name}`,
+        })),
+      });
+    }
+    if (pathname === "/api/v2/oauth/token" && world.tailscale) {
+      return Response.json({ access_token: "token", scope: "devices:core:read" });
+    }
+    if (pathname === "/api/v2/tailnet/-/devices" && world.tailscale) {
+      return Response.json({
+        devices: world.tailscale.map(({ id, name, addresses, endpoints }) => ({
+          nodeId: id,
+          name: `${name}.tailnet.example.com`,
+          hostname: name,
+          addresses,
+          clientConnectivity: {
+            endpoints: endpoints.map((ip) => (ip.includes(":") ? `[${ip}]:41641` : `${ip}:41641`)),
+          },
         })),
       });
     }

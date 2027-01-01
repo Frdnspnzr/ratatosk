@@ -172,7 +172,10 @@ export function findings(
   now: Date,
 ): Finding[] {
   const own = assignedTo(objects, deviceId);
-  const found = own.map((object) => stateFinding(object, now));
+  // One without a state (Tailscale) never says anything about it, not even by being gone.
+  const found = own
+    .filter((object) => object.state !== null)
+    .map((object) => stateFinding(object, now));
   for (const metric of METRICS) {
     const setting = settings.find((s) => s.deviceId === deviceId && s.metric === metric);
     const object = chosenSource(own, metric, setting, now);

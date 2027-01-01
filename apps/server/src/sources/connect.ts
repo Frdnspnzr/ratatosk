@@ -5,6 +5,7 @@ import type { Reading } from "../integrations/common.ts";
 import { readHealthchecks } from "../integrations/healthchecks/index.ts";
 import { readHetzner } from "../integrations/hetzner/index.ts";
 import { readProxmox } from "../integrations/proxmox/index.ts";
+import { readTailscale } from "../integrations/tailscale/index.ts";
 import { type CertificateInfo, inspectCertificate, pinnedFetch } from "../integrations/tls.ts";
 
 export interface SourceConnector {
@@ -22,6 +23,7 @@ const readers = {
   adguard: readAdGuard,
   hetzner: readHetzner,
   healthchecks: readHealthchecks,
+  tailscale: readTailscale,
 } satisfies Record<SourceKind, unknown>;
 
 export interface SourceSettings {

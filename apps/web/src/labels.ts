@@ -73,6 +73,7 @@ export const SOURCE_KIND_LABELS = {
   adguard: "AdGuard Home",
   hetzner: "Hetzner",
   healthchecks: "Healthchecks",
+  tailscale: "Tailscale",
 } as const;
 
 export const OBJECT_KIND_LABELS = {
@@ -85,6 +86,7 @@ export const OBJECT_KIND_LABELS = {
   volume: "Volume",
   storage_box: "Storage Box",
   healthcheck: "Check",
+  tailscale_device: "Tailscale device",
 } as const;
 
 const STATE_LABELS = { up: "Running", late: "Late", down: "Stopped", unknown: "Unknown" } as const;

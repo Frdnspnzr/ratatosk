@@ -270,7 +270,7 @@ export function inventoryRoutes({
           sourceName: object.source.name,
           kind: object.kind,
           name: object.name,
-          state: isCurrent(object, at) ? object.state : ("unknown" as const),
+          state: isCurrent(object, at) ? object.state : object.state && ("unknown" as const),
           gone: object.goneAt !== null,
         }));
       const end = (deviceId: string | null, pointId: string | null) =>

@@ -29,6 +29,7 @@ import {
 import { assertDeviceLinks } from "../devices/input.ts";
 import { SourceError } from "../integrations/common.ts";
 import { HETZNER_CLOUD_URL } from "../integrations/hetzner/index.ts";
+import { TAILSCALE_URL } from "../integrations/tailscale/index.ts";
 import { changeWorkspace, conflict, notFound, Refusal, refusals } from "../lib/domain.ts";
 import { findInWorkspace } from "../lib/find.ts";
 import type { SecretBox } from "../lib/secret-box.ts";
@@ -37,7 +38,7 @@ import { jsonBody, queryParams } from "../lib/validate.ts";
 import { refreshStatuses } from "../monitoring/status.ts";
 import type { Tx } from "../workspaces/create.ts";
 import { readSource, type SourceConnector } from "./connect.ts";
-import { applyInterfaces, keepAddresses, networkFor } from "./interfaces.ts";
+import { applyInterfaces, keepAddresses, networkFor, shownAddresses } from "./interfaces.ts";
 import { measurements } from "./metrics.ts";
 import {
   assignedTo,
@@ -80,24 +81,31 @@ const named = settings.extend({ name: z.string().trim().min(1).max(100) });
 
 type Input = z.output<typeof settings>;
 
-/** Healthchecks knows its users by the API key alone. */
+/** One fixed service each: the credential is never sent to an address somebody typed in. */
+const FIXED_URLS: Partial<Record<Input["kind"], string>> = {
+  hetzner: HETZNER_CLOUD_URL,
+  tailscale: TAILSCALE_URL,
+};
+/** The credential alone says who it is. */
+const hasUser = (kind: Input["kind"]) => kind !== "hetzner" && kind !== "healthchecks";
+
 const hasAddress = (input: Input) =>
-  input.kind === "hetzner" || !!(input.url && (input.username || input.kind === "healthchecks"));
+  !!(FIXED_URLS[input.kind] ?? input.url) && (!!input.username || !hasUser(input.kind));
 const ADDRESS_MISSING = { message: "needs an address and a user", path: ["url"] };
 const sourceInput = named.refine(hasAddress, ADDRESS_MISSING);
 const testInput = settings
   .extend({ sourceId: z.uuid().optional() })
   .refine(hasAddress, ADDRESS_MISSING);
 
-/** Hetzner is one fixed service: its token is never sent to an address somebody typed in. */
-const complete = <T extends Input>(input: T) =>
-  input.kind === "hetzner"
-    ? { ...input, url: HETZNER_CLOUD_URL, username: "", fingerprint: null }
-    : {
-        ...input,
-        url: input.url as string,
-        username: input.kind === "healthchecks" ? "" : input.username,
-      };
+const complete = <T extends Input>(input: T) => {
+  const fixed = FIXED_URLS[input.kind];
+  return {
+    ...input,
+    url: fixed ?? (input.url as string),
+    username: hasUser(input.kind) ? input.username : "",
+    fingerprint: fixed ? null : input.fingerprint,
+  };
+};
 type Settings = ReturnType<typeof complete<Input>>;
 
 const objectIds = z.array(z.uuid()).min(1).max(2000);
@@ -258,20 +266,38 @@ export function sourceRoutes({
     .get("/:workspaceId/source-objects", requireWorkspaceRole("viewer"), async (c) => {
       const workspaceId = c.get("workspace").id;
       const at = now();
-      const [objects, deviceRows, interfaceRows, clusterRows, storageRows, serviceRows] =
-        await Promise.all([
-          loadObjects(db as unknown as Tx, workspaceId),
-          db.select().from(devices).where(eq(devices.workspaceId, workspaceId)),
-          db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
-          db.select().from(clusters).where(eq(clusters.workspaceId, workspaceId)),
-          db.select().from(storages).where(eq(storages.workspaceId, workspaceId)),
-          db.select().from(services).where(eq(services.workspaceId, workspaceId)),
-        ]);
-      const candidates = deviceRows.map((device) => ({
-        id: device.id,
-        name: device.name,
-        macs: interfaceRows.flatMap((e) => (e.deviceId === device.id && e.mac ? e.mac : [])),
-      }));
+      const [
+        objects,
+        deviceRows,
+        interfaceRows,
+        networkRows,
+        clusterRows,
+        storageRows,
+        serviceRows,
+      ] = await Promise.all([
+        loadObjects(db as unknown as Tx, workspaceId),
+        db.select().from(devices).where(eq(devices.workspaceId, workspaceId)),
+        db.select().from(interfaces).where(eq(interfaces.workspaceId, workspaceId)),
+        db.select().from(networks).where(eq(networks.workspaceId, workspaceId)),
+        db.select().from(clusters).where(eq(clusters.workspaceId, workspaceId)),
+        db.select().from(storages).where(eq(storages.workspaceId, workspaceId)),
+        db.select().from(services).where(eq(services.workspaceId, workspaceId)),
+      ]);
+      const addressing = { interfaces: interfaceRows, networks: networkRows, objects };
+      const internet = networkRows.find((n) => n.kind === "internet")?.id;
+      const candidates = deviceRows.map((device) => {
+        const own = interfaceRows.filter((e) => e.deviceId === device.id);
+        return {
+          id: device.id,
+          name: device.name,
+          macs: own.flatMap((e) => e.mac ?? []),
+          // Behind a router, everything at home is seen at the router's public address.
+          addresses: own
+            .filter((e) => e.networkId !== internet)
+            .flatMap((e) => shownAddresses(e, addressing))
+            .flatMap((a) => (a.gone ? [] : a.address)),
+        };
+      });
       const byName = ({ id, name }: { id: string; name: string }) => ({ id, name, macs: [] });
       const clusterCandidates = clusterRows.map(byName);
       const storageCandidates = storageRows.map(byName);
@@ -298,7 +324,17 @@ export function sourceRoutes({
             object.kind === "lease"
               ? (interfaceRows.find((e) => e.mac && macs.includes(e.mac))?.deviceId ?? null)
               : object.deviceId;
-          const match = { name: object.name, macs };
+          const match = {
+            name: object.name,
+            macs,
+            addresses:
+              object.kind === "tailscale_device"
+                ? [
+                    (object.data.nics ?? []).flatMap((nic) => nic.addresses),
+                    object.data.endpoints ?? [],
+                  ]
+                : [],
+          };
           const pool = isStorage(object.kind) ? storageCandidates : candidates;
           const suggestion =
             owner || object.clusterId || object.storageId || object.serviceId
@@ -575,7 +611,8 @@ async function createFrom(tx: Tx, object: SourceObject, locationId: string | nul
       // What is rented isn't where the things at home are.
       locationId: kind === "server" ? null : locationId,
       form: kind === "server" ? "hosted" : isGuest(kind) ? "virtual" : "physical",
-      roles: kind === "lease" ? [] : ["server"],
+      // Neither a lease nor Tailscale says what it is.
+      roles: kind === "lease" || kind === "tailscale_device" ? [] : ["server"],
     })
     .returning({ id: devices.id });
   const deviceId = (row as { id: string }).id;

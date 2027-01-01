@@ -155,9 +155,9 @@ export interface DemoPerson {
 }
 
 export interface DemoSource {
-  kind: "proxmox" | "adguard" | "hetzner" | "healthchecks";
+  kind: "proxmox" | "adguard" | "hetzner" | "healthchecks" | "tailscale";
   name: string;
-  /** Hetzner has neither: it is one fixed service. */
+  /** Left out for fixed services. */
   url?: string;
   username?: string;
   secret: string;
@@ -571,6 +571,7 @@ const SOURCES: DemoSource[] = [
   },
   { kind: "hetzner", name: "Cloud", secret: "demo-token" },
   { kind: "healthchecks", name: "Jobs", url: "https://checks.example.org", secret: "demo-key" },
+  { kind: "tailscale", name: "Tailnet", username: "demo-client", secret: "demo-secret" },
 ];
 
 const guest = (
@@ -607,6 +608,19 @@ function infrastructure(): FakeInfrastructure {
       { name: "Photos", status: "up" },
       { name: "Wiki", status: "grace" },
       { name: "offsite copy", status: "up" },
+    ],
+    tailscale: [
+      {
+        id: "n10",
+        name: "apphost",
+        addresses: ["198.51.100.10"],
+        endpoints: ["192.0.2.10", "172.17.0.1"],
+      },
+      // Named differently there: recognized by its address in the LAN.
+      { id: "n05", name: "storage", addresses: ["198.51.100.5"], endpoints: ["192.0.2.5"] },
+      { id: "n21", name: "laptop", addresses: ["198.51.100.21"], endpoints: ["192.0.2.21"] },
+      { id: "n20", name: "web1", addresses: ["198.51.100.20"], endpoints: ["203.0.113.200"] },
+      { id: "n60", name: "tablet", addresses: ["198.51.100.60"], endpoints: ["192.0.2.60"] },
     ],
     permissions: ["Sys.Audit", "VM.Audit", "VM.GuestAgent.Audit", "Datastore.Audit"],
     cluster: "lab",

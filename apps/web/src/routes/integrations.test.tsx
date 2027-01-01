@@ -157,7 +157,7 @@ describe("adding a source", () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Add source" }));
     const search = await screen.findByRole("textbox", { name: "Search integrations" });
-    expect(screen.getAllByRole("option")).toHaveLength(4);
+    expect(screen.getAllByRole("option")).toHaveLength(5);
     await userEvent.type(search, "storage box");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     await userEvent.keyboard("{Enter}");
