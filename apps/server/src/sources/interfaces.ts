@@ -44,27 +44,43 @@ export async function loadAddressing(tx: Tx, workspaceId: string) {
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 
+const isLan = (network: DocumentedNetwork) => network.kind === "lan";
+
+/** The network whose ranges have the address, a LAN first. */
+const covering = <N extends DocumentedNetwork>(networks: readonly N[], ip: string) => {
+  const own = [...networks].sort(byId).filter((n) => n.kind !== "internet");
+  return [...own.filter(isLan), ...own.filter((n) => !isLan(n))].find((n) =>
+    inRanges(ip, n.ranges),
+  );
+};
+
 /** The network for an address, a LAN first; without an address, the only LAN. */
 export function networkFor<N extends DocumentedNetwork>(
   networks: readonly N[],
   ip: string | undefined,
 ): N | undefined {
-  const all = [...networks].sort(byId);
-  const lans = all.filter((n) => n.kind === "lan");
+  const lans = networks.filter(isLan);
   const only = lans.length === 1 ? lans[0] : undefined;
   if (!ip) return only;
-  const others = all.filter((n) => n.kind !== "lan" && n.kind !== "internet");
   // Few enter the IPv6 range of their LAN, so not being covered says little.
-  return (
-    [...lans, ...others].find((n) => inRanges(ip, n.ranges)) ?? (isIpv6(ip) ? only : undefined)
-  );
+  return covering(networks, ip) ?? (isIpv6(ip) ? only : undefined);
 }
 
 /** The network a card is in, as far as it is documented. */
-const networkOfNic = <N extends DocumentedNetwork>(nic: SourceNic, networks: readonly N[]) =>
-  nic.internet
-    ? networks.find((n) => n.kind === "internet")
-    : networkFor(networks, [...nic.addresses].sort(compareAddresses)[0]);
+function networkOfNic<N extends DocumentedNetwork>(
+  nic: SourceNic,
+  networks: readonly N[],
+): N | undefined {
+  if (nic.internet) return networks.find((n) => n.kind === "internet");
+  const addresses = [...nic.addresses].sort(compareAddresses);
+  if (nic.network?.kind !== "vpn") return networkFor(networks, addresses[0]);
+  // Never guessed to be the LAN, and documented with the ranges of either family.
+  for (const address of addresses) {
+    const network = covering(networks, address);
+    if (network) return network;
+  }
+  return undefined;
+}
 
 const holds = (entry: DocumentedInterface, nic: SourceNic) =>
   entry.addresses.some((a) => nic.addresses.includes(a.address));
@@ -160,7 +176,7 @@ export async function loadInterfaces(tx: Tx, workspaceId: string) {
 
 /**
  * Gives devices the interfaces sources see in them, as far as a network is known for them; private
- * networks of a provider are created. An interface without a MAC address in the same network is
+ * networks of a provider and a tailnet are created. An interface without a MAC address in the same network is
  * taken to be the one. Addresses a source says are no longer kept as entered, or they would outlive
  * a change there.
  */
@@ -197,8 +213,8 @@ export async function applyInterfaces(tx: Tx, workspaceId: string) {
           .values({
             workspaceId,
             name: nic.network.name.slice(0, 100),
-            kind: "provider",
-            ranges: [nic.network.range],
+            kind: nic.network.kind ?? "provider",
+            ranges: [nic.network.range, ...(nic.network.furtherRanges ?? [])],
           })
           .returning();
         if (network) nets.push(network);

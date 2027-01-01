@@ -651,3 +651,159 @@ describe("healthchecks", () => {
     expect(assign.status).toBe(404);
   });
 });
+
+describe("tailscale", () => {
+  const source = { kind: "tailscale", name: "Tailnet", username: "client", secret: "secret" };
+  const node = (id: string, name: string, addresses: string[], endpoints: string[] = []) => ({
+    id,
+    name,
+    addresses,
+    endpoints,
+  });
+  const V4 = "100.64.0.5";
+  const V6 = "fd7a:115c:a1e0::5";
+  const said = (address: string) => ({
+    address,
+    method: null,
+    source: "Tailnet",
+    delivered: true,
+  });
+
+  const createDevice = async (name: string, addresses: string[], networkId = lan) => {
+    const { id } = await json<{ id: string }>(
+      await world.owner.post(`${base}/devices`, { name, form: "physical", roles: ["server"] }),
+    );
+    const res = await world.owner.post(`${base}/devices/${id}/interfaces`, {
+      networkId,
+      addresses: addresses.map((address) => ({ address, method: "static" })),
+    });
+    expect(res.status).toBe(201);
+    return id;
+  };
+  const createNetwork = async (name: string, kind: string, ranges: string[]) =>
+    (await json<{ id: string }>(await world.owner.post(`${base}/networks`, { name, kind, ranges })))
+      .id;
+  const networksNow = async () =>
+    (
+      await json<{ networks: { id: string; name: string; kind: string; ranges: string[] }[] }>(
+        await world.owner.get(`${base}/inventory`),
+      )
+    ).networks;
+  const assign = async (name: string, targetId: string | null) => {
+    const object = (await objects()).find((o) => o.name === name);
+    const res = await world.editor.post(`${base}/source-objects/assign`, {
+      assignments: [{ id: object?.id, targetId }],
+    });
+    expect(res.status).toBe(204);
+  };
+  const interfacesOf = async (id: string) =>
+    (await inventory()).devices.find((d) => d.id === id)?.interfaces ?? [];
+
+  it("delivers the addresses of a device, in a network of its own", async () => {
+    fake.tailscale = [node("n1", "nas", [V4, V6])];
+    const nas = await createDevice("nas", ["192.0.2.5"]);
+    const id = await addSource(source);
+    expect((await networksNow()).some((n) => n.name === "Tailscale")).toBe(false);
+    await assign("nas", nas);
+
+    const network = (await networksNow()).find((n) => n.name === "Tailscale");
+    expect(network).toMatchObject({
+      kind: "vpn",
+      ranges: ["100.64.0.0/10", "fd7a:115c:a1e0::/48"],
+    });
+    const added = async () => (await interfacesOf(nas)).find((e) => e.networkId === network?.id);
+    expect(await added()).toMatchObject({
+      delivered: { source: "Tailnet", by: "network" },
+      addresses: [said(V4), said(V6)],
+    });
+
+    fake.tailscale = [node("n1", "nas", ["100.64.0.6", V6])];
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await added())?.addresses).toEqual([said("100.64.0.6"), said(V6)]);
+    expect(await interfacesOf(nas)).toHaveLength(2);
+
+    await assign("nas", null);
+    expect((await added())?.addresses).toEqual([
+      { address: "100.64.0.6", method: "static" },
+      { address: V6, method: "static" },
+    ]);
+  });
+
+  it("uses the documented network, and never takes the LAN for it", async () => {
+    fake.tailscale = [node("n1", "nas", [V4, V6]), node("n2", "six", ["fd7a:115c:a1e0::6"])];
+    const vpn = await createNetwork("VPN", "vpn", ["100.64.0.0/10"]);
+    const nas = await createDevice("nas", [V4], vpn);
+    const six = await createDevice("six", ["192.0.2.6"]);
+    await addSource(source);
+    await assign("nas", nas);
+    expect(await interfacesOf(nas)).toMatchObject([
+      { networkId: vpn, addresses: [said(V4), said(V6)] },
+    ]);
+    await assign("six", six);
+    const created = (await networksNow()).find((n) => n.name === "Tailscale");
+    expect((await interfacesOf(six)).map((e) => e.networkId).sort()).toEqual(
+      [lan, created?.id].sort(),
+    );
+  });
+
+  it("suggests by Tailscale address, then by address in the LAN, then by name", async () => {
+    const vpn = await createNetwork("VPN", "vpn", ["100.64.0.0/10"]);
+    const internet = (await networksNow()).find((n) => n.kind === "internet")?.id as string;
+    const byTailscale = await createDevice("one", [V4], vpn);
+    const byLan = await createDevice("two", ["192.0.2.6"]);
+    const byName = await createDevice("three", ["192.0.2.7"]);
+    await createDevice("router", ["203.0.113.1"], internet);
+    fake.tailscale = [
+      node("n1", "two", [V4], ["192.0.2.6"]),
+      node("n2", "three", ["100.64.0.6"], ["203.0.113.1", "192.0.2.6"]),
+      node("n3", "three", ["100.64.0.7"], ["203.0.113.1", "192.0.2.6", "192.0.2.7"]),
+      node("n4", "stranger", ["100.64.0.8"], ["203.0.113.1"]),
+    ];
+    await addSource(source);
+    const suggestions = await json<{ objects: { addresses: string[]; suggestion: string }[] }>(
+      await world.owner.get(`${base}/source-objects`),
+    );
+    const suggestedFor = (address: string) =>
+      suggestions.objects.find((o) => o.addresses.includes(address))?.suggestion;
+    expect(suggestedFor(V4)).toBe(byTailscale);
+    expect(suggestedFor("100.64.0.6")).toBe(byLan);
+    expect(suggestedFor("100.64.0.7")).toBe(byName);
+    // The public address of the home is the router's, but everybody's endpoint.
+    expect(suggestedFor("100.64.0.8")).toBeNull();
+  });
+
+  it("never changes the status of a device", async () => {
+    fake.tailscale = [node("n1", "nas", [V4])];
+    const nas = await createDevice("nas", ["192.0.2.5"]);
+    const before = await statusOf(nas);
+    const id = await addSource(source);
+    await assign("nas", nas);
+    expect(await statusOf(nas)).toBe(before);
+    fake.tailscale = [];
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect((await objects())[0]?.gone).toBe(true);
+    expect(await statusOf(nas)).toBe(before);
+    down = true;
+    await world.owner.post(`${base}/sources/${id}/sync`);
+    expect(await statusOf(nas)).toBe(before);
+    expect((await inventory()).devices.find((d) => d.id === nas)?.problems).toEqual([]);
+  });
+
+  it("creates a device without guessing what it is", async () => {
+    fake.tailscale = [node("n1", "phone", [V4])];
+    await addSource(source);
+    const { device } = await createAll();
+    expect(device("phone")).toMatchObject({ form: "physical", roles: [] });
+  });
+
+  it("asks for a client, and sends it nowhere else", async () => {
+    fake.tailscale = [];
+    const { username: _, ...anonymous } = source;
+    expect((await world.owner.post(`${base}/sources`, anonymous)).status).toBe(400);
+    await addSource({ ...source, url: "https://evil.example.org" });
+    const { sources } = await json<{ sources: { url: string }[] }>(
+      await world.owner.get(`${base}/sources`),
+    );
+    expect(sources[0]?.url).toBe("https://api.tailscale.com");
+  });
+});

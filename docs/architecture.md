@@ -70,7 +70,7 @@ apps/
       domains/       DNS names and where they should point (ADR 0113)
       heartbeat/     telling a ping URL that the app and its jobs work
       sources/       sources, their objects, assignment and metric history (ADR 0109)
-      integrations/  reading Proxmox VE, AdGuard Home, Hetzner and Healthchecks; TLS pinning
+      integrations/  reading Proxmox VE, AdGuard Home, Hetzner, Healthchecks, Tailscale; TLS pinning
       system/        client for the updater's API (System page)
       demo/          `pnpm demo`: per-worktree PostgreSQL, demo data set, seed through the API
       db/            Drizzle schema, client, migrations runner

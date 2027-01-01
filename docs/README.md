@@ -12,7 +12,7 @@
 | [domain/monitoring.md](domain/monitoring.md)         | Clusters, services, checks, status, domains and the heartbeat           |
 | [domain/notifications.md](domain/notifications.md)   | Channels, their rules, messages and delivery                            |
 | [domain/storage.md](domain/storage.md)               | Storage, who uses it and when it counts as full                         |
-| [domain/integrations.md](domain/integrations.md)     | Sources, metrics, Proxmox VE, AdGuard Home, Hetzner and Healthchecks    |
+| [domain/integrations.md](domain/integrations.md)     | Sources, metrics, and each system that can be read                      |
 | [operations/deployment.md](operations/deployment.md) | Running Ratatosk with Docker                                            |
 | [operations/releasing.md](operations/releasing.md)   | Cutting releases, release notes, update channels                        |
 | [development.md](development.md)                     | Local setup, commands, workflow, conventions                            |

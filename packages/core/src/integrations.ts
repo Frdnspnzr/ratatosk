@@ -1,7 +1,7 @@
 /** Integrations (GLOSSARY.md, ADR 0103): what a source delivers and what follows from it. */
 import type { CheckState } from "./checks.ts";
 
-export const SOURCE_KINDS = ["proxmox", "adguard", "hetzner", "healthchecks"] as const;
+export const SOURCE_KINDS = ["proxmox", "adguard", "hetzner", "healthchecks", "tailscale"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const SOURCE_OBJECT_KINDS = [
@@ -14,6 +14,7 @@ export const SOURCE_OBJECT_KINDS = [
   "volume",
   "storage_box",
   "healthcheck",
+  "tailscale_device",
 ] as const;
 export type SourceObjectKind = (typeof SOURCE_OBJECT_KINDS)[number];
 
@@ -39,8 +40,8 @@ export interface SourceNic {
   addresses: string[];
   /** Not every address could be asked this time; the ones known before stay. */
   incomplete?: boolean;
-  /** A private network at a provider, to create it if nothing covers the address yet. */
-  network?: { name: string; range: string };
+  /** The network it is in, a provider's unless it says so, to create it if none covers the card. */
+  network?: { name: string; range: string; kind?: "vpn"; furtherRanges?: string[] };
   /** The addresses are public ones, in the built-in network "Internet". */
   internet?: boolean;
 }
@@ -59,6 +60,8 @@ export interface SourceObjectData {
   usedBytes?: number;
   /** Volumes: the `externalId` of the server it is attached to; null: to none. */
   server?: string | null;
+  /** Tailscale: the addresses it is reached at outside the tailnet, to recognize it by. */
+  endpoints?: string[];
   /** Leases only. */
   lease?: { mac: string; address: string; hostname: string; static: boolean };
 }
@@ -97,17 +100,30 @@ export interface Matchable {
   id: string;
   name: string;
   macs: readonly string[];
+  /** What it can be recognized by where there is no MAC address. */
+  addresses?: readonly string[];
 }
 
 const shortName = (name: string) => name.trim().toLowerCase().split(".")[0] ?? "";
 
-/** What an object most likely is already: by MAC address first, then by name. */
+/**
+ * What an object most likely is already: by MAC address first, then by each list of addresses in
+ * turn, then by name. What several have in common says nothing.
+ */
 export function suggestMatch(
-  object: { name: string; macs: readonly string[] },
+  object: {
+    name: string;
+    macs: readonly string[];
+    addresses?: readonly (readonly string[])[];
+  },
   candidates: readonly Matchable[],
 ): string | null {
   const byMac = candidates.find((c) => c.macs.some((mac) => object.macs.includes(mac)));
   if (byMac) return byMac.id;
+  for (const addresses of object.addresses ?? []) {
+    const having = candidates.filter((c) => c.addresses?.some((a) => addresses.includes(a)));
+    if (having.length === 1) return having[0]?.id ?? null;
+  }
   const name = shortName(object.name);
   if (!name) return null;
   const byName = candidates.filter((c) => shortName(c.name) === name);

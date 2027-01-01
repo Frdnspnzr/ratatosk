@@ -18,7 +18,8 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 ## Sources
 
 - The app reads them once a minute, after saving and on request ([ADR 0109](../adr/0109-sources.md)).
-  Integrations only send `GET` requests and follow no redirects.
+  Integrations only send `GET` requests, apart from the one that gets Tailscale's token
+  ([ADR 0117](../adr/0117-oauth-tokens-for-sources.md)), and follow no redirects.
 - "Add source" first asks which integration, from a searchable list, then for the settings of exactly
   that one. What the list and the settings say about an integration is in
   [`integrations.tsx`](../../apps/web/src/integrations.tsx).
@@ -36,10 +37,12 @@ Under `/api/workspaces/:workspaceId`. Setting up a source is for owners (`…/so
 | AdGuard Home | DHCP leases                                  | addresses of a network, hostnames for scans |
 | Hetzner      | servers, volumes, Storage Boxes              | status, CPU, network, sizes, box usage      |
 | Healthchecks | checks                                       | status                                      |
+| Tailscale    | devices of the tailnet                       | Tailscale addresses                         |
 
 - An object is assigned to a device (a cluster object to a cluster, a volume or Storage Box to a
   storage), at most one per source and target. A Healthchecks check is assigned to a service,
-  which can have any number of them. Suggestions match by MAC address, then by name. Unassigned ones appear in Discovery.
+  which can have any number of them. Suggestions match by MAC address, then by name
+  ([Tailscale](#tailscale) has no MAC addresses and goes by IP addresses first). Unassigned ones appear in Discovery.
 - Every read adds the interfaces a source sees in an assigned device, where a network covers them
   ([ADR 0115](../adr/0115-interfaces-from-sources.md)). They can't be deleted while the source has
   them. If the source is removed or the device unassigned, they stay with their last addresses.
@@ -62,7 +65,7 @@ hardware and services stay the user's.
 ## Status
 
 Besides its checks, a device's own status takes what its objects say (running: OK, stopped: Down,
-gone or unreadable: Unknown) and its metrics against the thresholds (memory warns from 90 %, disk
+gone or unreadable: Unknown; Tailscale says nothing about it) and its metrics against the thresholds (memory warns from 90 %, disk
 warns from 80 % and is Down from 95 %; adjustable per device).
 
 A service takes what its Healthchecks checks say: up is OK, late (`grace`) a Warning, down is
@@ -120,3 +123,20 @@ warning. Checks can't be created as services; assign them to existing ones under
 
 For Ratatosk reporting to Healthchecks that it is alive, see
 [monitoring](monitoring.md#heartbeat).
+
+## Tailscale
+
+One source per tailnet: in the admin console, under Settings, Trust credentials, create an OAuth
+credential that can only read devices (scope `devices:core:read`). A client that can do more is
+accepted with a warning. No address is asked for; the client is only sent to `api.tailscale.com`.
+
+- It delivers the Tailscale addresses of assigned devices and nothing else. Whether a device is
+  connected to Tailscale isn't shown and never changes its status.
+- The addresses go into the network that covers them. If there is none, a VPN "Tailscale" with
+  Tailscale's two ranges is created. Several tailnets share it, as their ranges are the same.
+- A device is suggested by the first of these that exactly one has: one of the Tailscale addresses,
+  an address the device is reached at directly (its `endpoints`; what is documented in "Internet"
+  doesn't count, since everything behind a router shares that), its name.
+- Devices shared in from another tailnet and ephemeral ones are left out.
+- A device created from one is physical and has no roles: Tailscale doesn't say what it is.
+- A device registered again in Tailscale is a new object. Unassign the old one, which is gone, first.

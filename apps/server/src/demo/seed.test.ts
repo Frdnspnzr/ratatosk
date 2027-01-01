@@ -124,6 +124,6 @@ describe("seedDemo", { timeout: 30_000 }, () => {
         .filter((o) => !o.deviceId && !o.clusterId && !o.storageId && !o.serviceId)
         .map((o) => o.name)
         .sort(),
-    ).toEqual(["dns", "doorbell", "offsite copy", "windows-test"]);
+    ).toEqual(["dns", "doorbell", "offsite copy", "tablet", "windows-test"]);
   });
 });
